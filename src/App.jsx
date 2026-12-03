@@ -1041,10 +1041,20 @@ function FormModal({ initial, onSave, onClose, allItems=[] }) {
     setIsListening(false);
   };
   const [forceAdd,   setForceAdd]   = useState(false);
+  const sap = useMemo(()=>loadSap(), []);
   const set = (k,v) => {
-    setF(p=>({...p,[k]:v}));
+    setF(p=>{
+      const next = { ...p, [k]:v };
+      // Barang baru: begitu barcode cocok dengan data SAP, nama & qty terisi otomatis
+      if (k==="barcode" && !p.id) {
+        const hit = sapLookup(sap, v);
+        if (hit) { next.name = hit.name; next.qty = String(hit.qty); }
+      }
+      return next;
+    });
     if (k==="barcode") setForceAdd(false); // reset saat barcode berubah
   };
+  const sapHit = sapLookup(sap, f.barcode);
 
   // Cek duplikat barcode
   const dupItem = f.barcode.trim().length > 0 && !forceAdd
@@ -1097,6 +1107,19 @@ function FormModal({ initial, onSave, onClose, allItems=[] }) {
                     {Ic.camera}
                   </button>
                 </div>
+                {sapHit && (
+                  <div style={{ fontSize:10.5, color:C.green, marginTop:5, fontWeight:600 }}>
+                    ✓ Data SAP: stok {sapHit.qty}
+                    {f.id && String(sapHit.qty)!==String(f.qty) && (
+                      <button type="button" onClick={()=>setF(p=>({...p,qty:String(sapHit.qty)}))} style={{ marginLeft:8, background:"transparent", border:`1px solid ${C.greenBorder}`, color:C.green, borderRadius:6, padding:"1px 7px", fontSize:10, cursor:"pointer" }}>
+                        pakai qty SAP
+                      </button>
+                    )}
+                  </div>
+                )}
+                {sap && !sapHit && f.barcode.trim().length>=8 && (
+                  <div style={{ fontSize:10.5, color:C.amber, marginTop:5 }}>Tidak ada di data SAP — isi manual</div>
+                )}
               </div>
 
               {/* Duplicate barcode warning */}
@@ -2079,6 +2102,146 @@ function JadwalCekView() {
   );
 }
 
+
+// ─── SAP Stok On Display — lookup by barcode (konsep VLOOKUP) ─────────────────
+const SAP_KEY = "expt_sap_stock"; // { updatedAt, fileName, count, rows:{ barcode:[nama, qty, article] } }
+// Samakan format barcode: buang spasi/non-angka dan nol di depan (EAN-13 vs UPC-12)
+const normBarcode = v => String(v ?? "").replace(/\D/g,"").replace(/^0+/,"");
+
+function loadSap() {
+  try { const raw = localStorage.getItem(SAP_KEY); return raw ? JSON.parse(raw) : null; } catch { return null; }
+}
+function saveSap(data) {
+  try { localStorage.setItem(SAP_KEY, JSON.stringify(data)); return true; } catch { return false; }
+}
+function sapLookup(sap, barcode) {
+  if (!sap || !barcode) return null;
+  const key = normBarcode(barcode);
+  if (!key) return null;
+  const hit = sap.rows[key];
+  return hit ? { name:hit[0], qty:hit[1], article:hit[2] } : null;
+}
+
+// Baca file .xls / .xlsx / .csv — header dicari otomatis (tidak harus di baris 1)
+async function parseSapFile(file) {
+  const XLSX = await import("xlsx");
+  const buf  = await file.arrayBuffer();
+  const wb   = XLSX.read(buf, { type:"array" });
+  const ws   = wb.Sheets[wb.SheetNames[0]];
+  const grid = XLSX.utils.sheet_to_json(ws, { header:1, raw:true, defval:"" });
+
+  const hIdx = grid.findIndex(r => r.some(cell => String(cell).trim().toLowerCase()==="barcode"));
+  if (hIdx < 0) throw new Error('Kolom "barcode" tidak ditemukan di file ini');
+
+  const head  = grid[hIdx].map(cell => String(cell).trim().toLowerCase());
+  const cBar  = head.indexOf("barcode");
+  const cArt  = head.findIndex(h => h==="article");
+  const cName = head.findIndex(h => h.includes("description") || h.includes("nama"));
+  const cQty  = head.findIndex(h => h==="qty" || h.includes("stok") || h.includes("stock"));
+  if (cName < 0) throw new Error('Kolom nama ("Article Description") tidak ditemukan');
+  if (cQty  < 0) throw new Error('Kolom "qty" tidak ditemukan');
+
+  const rows = {};
+  let count = 0;
+  for (let r = hIdx+1; r < grid.length; r++) {
+    const row = grid[r];
+    const bc = normBarcode(row[cBar]);
+    if (!bc) continue;
+    const name = String(row[cName] ?? "").trim();
+    const qty  = parseInt(String(row[cQty] ?? "").replace(/[^\d-]/g,"")) || 0;
+    const art  = cArt >= 0 ? String(row[cArt] ?? "").trim() : "";
+    if (rows[bc]) { rows[bc][1] += qty; }          // barcode kembar → qty dijumlahkan
+    else          { rows[bc] = [name, qty, art]; count++; }
+  }
+  return { rows, count };
+}
+
+function SapImportModal({ onClose }) {
+  const [sap, setSap]   = useState(loadSap);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg]   = useState(null);
+  const fileRef = useRef(null);
+
+  const handleFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setBusy(true); setMsg(null);
+    try {
+      const { rows, count } = await parseSapFile(file);
+      if (!count) throw new Error("Tidak ada baris barang yang terbaca");
+      const data = { updatedAt:new Date().toISOString(), fileName:file.name, count, rows };
+      if (!saveSap(data)) throw new Error("Penyimpanan HP penuh — file terlalu besar");
+      setSap(data);
+      setMsg({ ok:true, txt:`Berhasil — ${count} barang terbaca` });
+      if (navigator.vibrate) navigator.vibrate(40);
+    } catch (err) {
+      setMsg({ ok:false, txt: err.message || "Gagal membaca file" });
+    } finally {
+      setBusy(false);
+      e.target.value = "";
+    }
+  };
+
+  const clearSap = () => {
+    if (!confirm("Hapus data stok SAP dari app?")) return;
+    try { localStorage.removeItem(SAP_KEY); } catch {}
+    setSap(null); setMsg(null);
+  };
+
+  return (
+    <div style={{ position:"fixed",inset:0,zIndex:400,background:"rgba(4,5,8,.85)",display:"flex",alignItems:"flex-end" }}>
+      <div style={{ width:"100%",maxHeight:"90vh",overflowY:"auto",background:C.bgSoft,borderRadius:"20px 20px 0 0",padding:"18px 16px 32px",borderTop:`1px solid ${C.lineHi}` }}>
+        <div style={{ width:36,height:4,background:C.line,borderRadius:2,margin:"0 auto 16px" }}/>
+        <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14 }}>
+          <span style={{ fontWeight:700,fontSize:16,color:C.text }}>📥 Import Stok SAP</span>
+          <button onClick={onClose} style={{ background:C.cardHi,border:"none",color:C.sub,width:30,height:30,borderRadius:15,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center" }}>{Ic.close}</button>
+        </div>
+
+        <div style={{ background:C.accentDim, border:`1px solid ${C.accentBorder}`, borderRadius:12, padding:"11px 13px", marginBottom:14, fontSize:12, color:C.sub, lineHeight:1.6 }}>
+          Upload file stok on display dari SAP (.xls / .xlsx / .csv). Setelah itu, saat scan atau ketik barcode di form Tambah Barang, <b style={{color:C.accent}}>nama dan qty terisi otomatis</b>.
+        </div>
+
+        {sap ? (
+          <div style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:12, padding:"12px 14px", marginBottom:14 }}>
+            <div style={{ fontSize:10.5, color:C.faint, marginBottom:4 }}>DATA SAAT INI</div>
+            <div style={{ fontSize:14, fontWeight:700, color:C.text }}>{sap.count.toLocaleString("id-ID")} barang</div>
+            <div style={{ fontSize:11.5, color:C.sub, marginTop:3 }}>
+              {sap.fileName} · diimport {new Date(sap.updatedAt).toLocaleString("id-ID",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}
+            </div>
+            {new Date(sap.updatedAt).toDateString() !== new Date().toDateString() && (
+              <div style={{ fontSize:11.5, color:C.amber, marginTop:7, fontWeight:600 }}>
+                ⚠️ Data bukan dari hari ini — import ulang file SAP terbaru agar qty akurat.
+              </div>
+            )}
+          </div>
+        ) : (
+          <div style={{ fontSize:12, color:C.faint, textAlign:"center", padding:"10px 0 16px" }}>Belum ada data SAP yang diimport.</div>
+        )}
+
+        {msg && (
+          <div style={{ background:msg.ok?C.greenDim:C.roseDim, border:`1px solid ${msg.ok?C.greenBorder:C.roseBorder}`, borderRadius:10, padding:"9px 12px", marginBottom:14, fontSize:12, color:msg.ok?C.green:C.rose, fontWeight:600 }}>
+            {msg.ok?"✅ ":"❌ "}{msg.txt}
+          </div>
+        )}
+
+        <input ref={fileRef} type="file" accept=".xls,.xlsx,.csv" onChange={handleFile} style={{ display:"none" }}/>
+        <button onClick={()=>fileRef.current?.click()} disabled={busy} style={{ width:"100%", background:C.accent, border:"none", color:"#08090D", padding:13, borderRadius:12, fontWeight:700, fontSize:14, cursor:busy?"wait":"pointer", opacity:busy?.6:1, marginBottom:8 }}>
+          {busy ? "Membaca file..." : (sap ? "Ganti dengan file baru" : "Pilih file SAP")}
+        </button>
+        {sap && (
+          <button onClick={clearSap} style={{ width:"100%", background:"transparent", border:`1px solid ${C.line}`, color:C.faint, padding:11, borderRadius:12, fontSize:12.5, cursor:"pointer" }}>
+            Hapus data SAP
+          </button>
+        )}
+
+        <div style={{ marginTop:16, fontSize:11, color:C.faint, lineHeight:1.7 }}>
+          <b style={{color:C.sub}}>Kolom yang dibaca:</b> <code style={{background:C.cardHi,padding:"1px 5px",borderRadius:4}}>barcode</code>, <code style={{background:C.cardHi,padding:"1px 5px",borderRadius:4}}>Article Description</code>, <code style={{background:C.cardHi,padding:"1px 5px",borderRadius:4}}>qty</code>. Baris header boleh tidak di baris pertama.
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── ROOT ────────────────────────────────────────────────────────────────────
 const BLANK = { barcode:"",name:"",expDate:"",canReturn:true,isImport:false,price:"",qty:"1",gondola:null,section:null };
 
@@ -2086,6 +2249,7 @@ export default function App() {
   const [isDark,     setIsDark]     = useState(()=>{ try{return localStorage.getItem("exptheme")!=="light"}catch{return true} });
   const [showMore,   setShowMore]   = useState(false);
   const [showTgSetup,setShowTgSetup]= useState(false);
+  const [showSap,    setShowSap]    = useState(false);
   const [showSplash, setShowSplash] = useState(true);
   const [raw,        setRaw]        = useState(load);
   const [formData, setFormData] = useState(null);
@@ -2279,6 +2443,7 @@ export default function App() {
 
       {formData && <FormModal initial={formData} onSave={saveItem} onClose={close} allItems={raw}/>}
       {showTgSetup && <TelegramSetupModal onClose={()=>setShowTgSetup(false)}/>}
+      {showSap && <SapImportModal onClose={()=>setShowSap(false)}/>}
 
       {/* ── Header ── */}
       <div style={{ background:isDark?"rgba(8,11,18,.95)":"rgba(248,250,252,.95)",backdropFilter:"blur(16px)",borderBottom:`1px solid ${C.line}`,padding:"14px 16px",position:"sticky",top:0,zIndex:100 }}>
@@ -2312,6 +2477,7 @@ export default function App() {
                 ))}
                 <div style={{ height:1, background:C.line, margin:"4px 2px" }}/>
                 <button onClick={()=>{ setShowTgSetup(true); setShowMore(false); }} style={{ display:"block",width:"100%",background:"transparent",border:"none",color:C.text,padding:"10px 13px",borderRadius:8,fontSize:13,fontWeight:600,textAlign:"left",cursor:"pointer" }}>🔔 Notifikasi Telegram</button>
+                <button onClick={()=>{ setShowSap(true); setShowMore(false); }} style={{ display:"block",width:"100%",background:"transparent",border:"none",color:C.text,padding:"10px 13px",borderRadius:8,fontSize:13,fontWeight:600,textAlign:"left",cursor:"pointer" }}>📥 Import Stok SAP</button>
               </div>
             )}
           </div>
