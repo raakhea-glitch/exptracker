@@ -874,7 +874,7 @@ function Analytics({ items }) {
 }
 
 // ─── Action Card ───────────────────────────────────────────────────────────────
-function ActionCard({ item, onMd, onQty, onPull, onRet, onBatalRetur, onEdit, onDel }) {
+function ActionCard({ item, sap, onArchive, onMd, onQty, onPull, onRet, onBatalRetur, onEdit, onDel }) {
   const [open, setOpen] = useState(false);
   const mdc = item.md.tier ? getMDC()[item.md.tier] : null;
   const urg = item.urg;
@@ -947,6 +947,28 @@ function ActionCard({ item, onMd, onQty, onPull, onRet, onBatalRetur, onEdit, on
         </div>
       </div>
 
+      {/* Badge sinkron SAP */}
+      {(()=>{
+        if (!sap || item.pulled || item.returned) return null;
+        const hit = sapLookup(sap, item.barcode);
+        if (!hit) return null;
+        const sq = Math.max(0, parseInt(hit.qty)||0);
+        const d  = sq - item.qty;
+        return (
+          <div style={{ padding:"0 14px 12px", display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+            {d===0
+              ? <Pill ch={`SAP ${sq} ✓ cocok`} color={C.green} dim={C.greenDim} bdr={C.greenBorder}/>
+              : <>
+                  <Pill ch={`SAP ${sq} · app ${item.qty} · selisih ${d>0?"+":"−"}${Math.abs(d)}`} color={C.amber} dim={C.amberDim} bdr={C.amberBorder}/>
+                  <button onClick={()=>{ onQty(item.id, sq); if(navigator.vibrate) navigator.vibrate(30); }} style={{ background:"transparent", border:`1px solid ${C.amberBorder}`, color:C.amber, borderRadius:8, padding:"6px 11px", fontSize:11.5, fontWeight:700, cursor:"pointer", minHeight:32 }}>
+                    samakan qty
+                  </button>
+                </>
+            }
+          </div>
+        );
+      })()}
+
       {/* Expanded actions */}
       {open && (
         <div style={{ padding:"13px 14px", borderTop:`1px solid ${C.line}`, background:C.bgSoft, display:"flex", flexDirection:"column", gap:8 }}>
@@ -996,6 +1018,9 @@ function ActionCard({ item, onMd, onQty, onPull, onRet, onBatalRetur, onEdit, on
               </button>
             </>
           )}
+          <button onClick={()=>onArchive(item.id)} style={{ width:"100%", background:"transparent", border:`1px solid ${C.line}`, color:C.sub, padding:"9px", borderRadius:10, fontSize:12, fontWeight:600, cursor:"pointer" }}>
+            📦 Arsipkan (sembunyikan dari board)
+          </button>
           <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:7 }}>
             <button onClick={()=>onEdit(item)} style={{ background:"transparent", border:`1px solid ${C.line}`, color:C.sub, padding:"9px", borderRadius:10, fontSize:12, fontWeight:600, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:5 }}>
               {Ic.edit} Edit
@@ -2122,6 +2147,33 @@ function sapLookup(sap, barcode) {
   return hit ? { name:hit[0], qty:hit[1], article:hit[2] } : null;
 }
 
+// Bandingkan qty barang di app dengan data SAP (barang sudah ditarik/diretur dilewati)
+function sapCompare(sap, rawItems) {
+  const res = { same:[], diff:[], missing:[], nameDiff:[] };
+  if (!sap) return res;
+  for (const i of rawItems) {
+    if (i.pulled || i.returned) continue;
+    const hit = sapLookup(sap, i.barcode);
+    if (!hit) { res.missing.push(i); continue; }
+    const app = parseInt(i.qty) || 0;
+    const sq  = Math.max(0, parseInt(hit.qty) || 0);
+    const sn  = String(hit.name || "").trim();
+    if (sn && sn.toLowerCase() !== String(i.name || "").trim().toLowerCase()) res.nameDiff.push({ item:i, cur:i.name, sap:sn });
+    (app===sq ? res.same : res.diff).push({ item:i, app, sap:sq });
+  }
+  return res;
+}
+// Ubah qty satu barang; isi soldOutAt kalau markdown baru habis (dipakai onQty & sinkron SAP)
+function applyQty(i, v) {
+  const cur = parseInt(i.qty) || 0;
+  const justSoldOut = v===0 && i.markedDown && cur>0;
+  const now = new Date().toISOString();
+  const out = { ...i, qty:v, soldOutAt: justSoldOut ? now : (v>0 ? null : i.soldOutAt), updatedAt:now };
+  if (justSoldOut) { out.archived = true; out.archivedAt = now; out.archiveReason = "habis"; }
+  else if (v>0 && i.archived && i.archiveReason==="habis") { out.archived = false; out.archivedAt = null; out.archiveReason = null; } // restock → balik ke board
+  return out;
+}
+
 // Baca file .xls / .xlsx / .csv — header dicari otomatis (tidak harus di baris 1)
 async function parseSapFile(file) {
   const XLSX = await import("xlsx");
@@ -2156,11 +2208,28 @@ async function parseSapFile(file) {
   return { rows, count };
 }
 
-function SapImportModal({ onClose }) {
+function SapImportModal({ onClose, items=[], onChanged, onSyncAll, onSyncNames }) {
   const [sap, setSap]   = useState(loadSap);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg]   = useState(null);
   const fileRef = useRef(null);
+  const cmp = useMemo(()=>sapCompare(sap, items), [sap, items]);
+
+  const syncNames = () => {
+    if (!cmp.nameDiff.length) return;
+    if (!confirm(`Ganti nama ${cmp.nameDiff.length} barang mengikuti SAP?\n\nNama lama akan tertimpa.`)) return;
+    onSyncNames?.(cmp.nameDiff.map(d=>({ id:d.item.id, name:d.sap })));
+    setMsg({ ok:true, txt:`${cmp.nameDiff.length} nama barang disamakan dengan SAP` });
+    if (navigator.vibrate) navigator.vibrate([40,30,40]);
+  };
+
+  const syncAll = () => {
+    if (!cmp.diff.length) return;
+    if (!confirm(`Samakan qty ${cmp.diff.length} barang dengan data SAP?`)) return;
+    onSyncAll?.(cmp.diff.map(d=>({ id:d.item.id, qty:d.sap })));
+    setMsg({ ok:true, txt:`${cmp.diff.length} barang disamakan dengan SAP` });
+    if (navigator.vibrate) navigator.vibrate([40,30,40]);
+  };
 
   const handleFile = async (e) => {
     const file = e.target.files?.[0];
@@ -2172,6 +2241,7 @@ function SapImportModal({ onClose }) {
       const data = { updatedAt:new Date().toISOString(), fileName:file.name, count, rows };
       if (!saveSap(data)) throw new Error("Penyimpanan HP penuh — file terlalu besar");
       setSap(data);
+      onChanged?.();
       setMsg({ ok:true, txt:`Berhasil — ${count} barang terbaca` });
       if (navigator.vibrate) navigator.vibrate(40);
     } catch (err) {
@@ -2185,7 +2255,7 @@ function SapImportModal({ onClose }) {
   const clearSap = () => {
     if (!confirm("Hapus data stok SAP dari app?")) return;
     try { localStorage.removeItem(SAP_KEY); } catch {}
-    setSap(null); setMsg(null);
+    setSap(null); setMsg(null); onChanged?.();
   };
 
   return (
@@ -2218,6 +2288,61 @@ function SapImportModal({ onClose }) {
           <div style={{ fontSize:12, color:C.faint, textAlign:"center", padding:"10px 0 16px" }}>Belum ada data SAP yang diimport.</div>
         )}
 
+        {sap && (cmp.same.length+cmp.diff.length+cmp.missing.length)>0 && (
+          <div style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:12, padding:"12px 14px", marginBottom:14 }}>
+            <div style={{ fontSize:10.5, color:C.faint, marginBottom:8 }}>SINKRON DENGAN BARANG DI APP</div>
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:8, textAlign:"center" }}>
+              <div style={{ background:C.greenDim, borderRadius:10, padding:"8px 4px" }}>
+                <div style={{ fontSize:18, fontWeight:800, color:C.green }}>{cmp.same.length}</div>
+                <div style={{ fontSize:10.5, color:C.sub }}>Cocok</div>
+              </div>
+              <div style={{ background:C.amberDim, borderRadius:10, padding:"8px 4px" }}>
+                <div style={{ fontSize:18, fontWeight:800, color:C.amber }}>{cmp.diff.length}</div>
+                <div style={{ fontSize:10.5, color:C.sub }}>Selisih</div>
+              </div>
+              <div style={{ background:C.cardHi, borderRadius:10, padding:"8px 4px" }}>
+                <div style={{ fontSize:18, fontWeight:800, color:C.sub }}>{cmp.missing.length}</div>
+                <div style={{ fontSize:10.5, color:C.sub }}>Tak ada di SAP</div>
+              </div>
+            </div>
+            {cmp.diff.length>0 && (
+              <>
+                <div style={{ maxHeight:200, overflowY:"auto", marginTop:10, display:"flex", flexDirection:"column", gap:5 }}>
+                  {cmp.diff.map(d=>(
+                    <div key={d.item.id} style={{ display:"flex", justifyContent:"space-between", gap:8, fontSize:11.5, color:C.text, background:C.cardHi, borderRadius:8, padding:"6px 9px" }}>
+                      <span style={{ overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", minWidth:0 }}>{d.item.name}</span>
+                      <span style={{ color:C.amber, fontWeight:700, whiteSpace:"nowrap" }}>app {d.app} → SAP {d.sap}</span>
+                    </div>
+                  ))}
+                </div>
+                <button onClick={syncAll} style={{ width:"100%", marginTop:10, background:C.amber, border:"none", color:"#08090D", padding:12, borderRadius:11, fontWeight:700, fontSize:13, cursor:"pointer" }}>
+                  Samakan semua ({cmp.diff.length}) dengan SAP
+                </button>
+              </>
+            )}
+            {cmp.diff.length===0 && cmp.same.length>0 && (
+              <div style={{ fontSize:11.5, color:C.green, marginTop:9, fontWeight:600, textAlign:"center" }}>✓ Semua qty yang cocok barcode sudah sama dengan SAP</div>
+            )}
+          </div>
+        )}
+
+        {sap && cmp.nameDiff.length>0 && (
+          <div style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:12, padding:"12px 14px", marginBottom:14 }}>
+            <div style={{ fontSize:10.5, color:C.faint, marginBottom:8 }}>NAMA BERBEDA DENGAN SAP ({cmp.nameDiff.length})</div>
+            <div style={{ maxHeight:200, overflowY:"auto", display:"flex", flexDirection:"column", gap:5 }}>
+              {cmp.nameDiff.map(d=>(
+                <div key={d.item.id} style={{ fontSize:11.5, background:C.cardHi, borderRadius:8, padding:"6px 9px", lineHeight:1.4 }}>
+                  <div style={{ color:C.faint, textDecoration:"line-through" }}>{d.cur}</div>
+                  <div style={{ color:C.text, fontWeight:600 }}>{d.sap}</div>
+                </div>
+              ))}
+            </div>
+            <button onClick={syncNames} style={{ width:"100%", marginTop:10, background:"transparent", border:`1px solid ${C.accentBorder}`, color:C.accent, padding:12, borderRadius:11, fontWeight:700, fontSize:13, cursor:"pointer" }}>
+              Samakan nama ({cmp.nameDiff.length}) dengan SAP
+            </button>
+          </div>
+        )}
+
         {msg && (
           <div style={{ background:msg.ok?C.greenDim:C.roseDim, border:`1px solid ${msg.ok?C.greenBorder:C.roseBorder}`, borderRadius:10, padding:"9px 12px", marginBottom:14, fontSize:12, color:msg.ok?C.green:C.rose, fontWeight:600 }}>
             {msg.ok?"✅ ":"❌ "}{msg.txt}
@@ -2242,6 +2367,44 @@ function SapImportModal({ onClose }) {
   );
 }
 
+// ─── Arsip — barang yang disembunyikan dari board (habis terjual / manual) ─────
+function ArsipView({ items, onRestore, onDel }) {
+  const list = [...items].sort((a,b)=>String(b.archivedAt||"").localeCompare(String(a.archivedAt||"")));
+  const fmt  = iso => iso ? new Date(iso).toLocaleDateString("id-ID",{day:"numeric",month:"short"}) : "—";
+  return (
+    <div>
+      <div style={{ fontSize:11, color:C.faint, marginBottom:10 }}>{list.length} barang di arsip · tidak dihitung di Hari Ini, widget, dan peringatan</div>
+      {list.length===0 ? (
+        <div style={{ textAlign:"center", padding:"60px 20px", background:C.card, borderRadius:16, border:`1px dashed ${C.line}`, color:C.faint, fontSize:13 }}>
+          Arsip kosong. Barang markdown yang habis otomatis masuk ke sini.
+        </div>
+      ) : (
+        <div style={{ display:"flex", flexDirection:"column", gap:9 }}>
+          {list.map(it=>(
+            <div key={it.id} style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:16, padding:"13px 14px" }}>
+              <div style={{ display:"flex", gap:5, flexWrap:"wrap", marginBottom:6 }}>
+                {it.archiveReason==="habis"
+                  ? <Pill ch="Habis terjual" color={C.orange} dim={C.orangeDim} bdr={C.orangeBorder}/>
+                  : <Pill ch="Diarsipkan manual" color={C.faint} dim="transparent" bdr={C.line}/>}
+                {it.gondola && <LocBadge gondola={it.gondola} section={it.section}/>}
+              </div>
+              <div style={{ fontWeight:700, fontSize:14, color:C.text, lineHeight:1.3 }}>{it.name}</div>
+              <div style={{ fontSize:10.5, color:C.faint, fontFamily:"ui-monospace,monospace", marginTop:2 }}>{it.barcode}</div>
+              <div style={{ fontSize:11.5, color:C.sub, marginTop:6 }}>
+                Exp {it.expDate} ({it.days>=0 ? `${it.days} hari lagi` : `lewat ${-it.days} hari`}) · qty {it.qty} · diarsipkan {fmt(it.archivedAt)}
+              </div>
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:7, marginTop:10 }}>
+                <button onClick={()=>onRestore(it.id)} style={{ background:"transparent", border:`1px solid ${C.accentBorder}`, color:C.accent, padding:"9px", borderRadius:10, fontSize:12, fontWeight:700, cursor:"pointer" }}>↩ Kembalikan</button>
+                <button onClick={()=>onDel(it.id)} style={{ background:"transparent", border:`1px solid ${C.roseBorder}`, color:C.rose, padding:"9px", borderRadius:10, fontSize:12, fontWeight:600, cursor:"pointer" }}>Hapus</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── ROOT ────────────────────────────────────────────────────────────────────
 const BLANK = { barcode:"",name:"",expDate:"",canReturn:true,isImport:false,price:"",qty:"1",gondola:null,section:null };
 
@@ -2250,6 +2413,7 @@ export default function App() {
   const [showMore,   setShowMore]   = useState(false);
   const [showTgSetup,setShowTgSetup]= useState(false);
   const [showSap,    setShowSap]    = useState(false);
+  const [sap,        setSap]        = useState(loadSap);
   const [showSplash, setShowSplash] = useState(true);
   const [raw,        setRaw]        = useState(load);
   const [formData, setFormData] = useState(null);
@@ -2273,7 +2437,23 @@ export default function App() {
   };
   const t_ = (m,type="ok") => { setToast({m,type}); setTimeout(()=>setToast(null),2400); };
 
-  const items = useMemo(()=>raw.map(enrich),[raw]);
+  const allItems = useMemo(()=>raw.map(enrich),[raw]);
+  const items    = useMemo(()=>allItems.filter(i=>!i.archived),[allItems]); // board & widget tidak menghitung barang arsip
+
+  // Sekali saat app dibuka: barang markdown yang sudah habis (qty 0) langsung diarsipkan
+  useEffect(()=>{
+    setRaw(p=>{
+      let changed = false;
+      const now = new Date().toISOString();
+      const next = p.map(i=>{
+        if (i.archived || i.pulled || i.returned) return i;
+        if (enrich(i).phase!=="sold_out") return i;
+        changed = true;
+        return { ...i, archived:true, archivedAt:now, archiveReason:"habis" };
+      });
+      return changed ? next : p;
+    });
+  },[]);
 
   // Auto-kirim ringkasan Telegram sekali per hari saat app dibuka
   useEffect(() => {
@@ -2322,12 +2502,33 @@ export default function App() {
     t_("Status markdown diperbarui");
   };
   const onQty = (id,v)=>{
-    setRaw(p=>p.map(i=>{
-      if (i.id!==id) return i;
-      // Catat waktu pertama kali qty jadi 0 (untuk auto-arsip 3 hari kemudian)
-      const justSoldOut = v===0 && i.markedDown && i.qty>0;
-      return { ...i, qty:v, soldOutAt: justSoldOut ? new Date().toISOString() : (v>0 ? null : i.soldOutAt) };
-    }));
+    const it = raw.find(i=>i.id===id);
+    if (it && v===0 && it.markedDown && (parseInt(it.qty)||0)>0) t_("📦 Habis — dipindah ke Arsip");
+    // applyQty mencatat soldOutAt saat markdown baru habis (auto-arsip 3 hari kemudian)
+    setRaw(p=>p.map(i=>i.id===id ? applyQty(i,v) : i));
+  };
+  // Samakan qty banyak barang sekaligus dengan SAP (lewati yang sudah ditarik/diretur)
+  const onArchive = id => {
+    const now = new Date().toISOString();
+    setRaw(p=>p.map(i=>i.id===id?{...i,archived:true,archivedAt:now,archiveReason:"manual"}:i));
+    if(navigator.vibrate) navigator.vibrate(30);
+    t_("📦 Dipindah ke Arsip");
+  };
+  const onRestore = id => {
+    setRaw(p=>p.map(i=>i.id===id?{...i,archived:false,archivedAt:null,archiveReason:null}:i));
+    if(navigator.vibrate) navigator.vibrate(30);
+    t_("Dikembalikan ke board");
+  };
+  const onSyncNames = pairs => {
+    const m = new Map(pairs.map(x=>[x.id,x.name]));
+    const now = new Date().toISOString();
+    setRaw(p=>p.map(i=> (m.has(i.id) && !i.pulled && !i.returned) ? { ...i, name:m.get(i.id), updatedAt:now } : i));
+    t_(`${pairs.length} nama barang disamakan dengan SAP`);
+  };
+  const onSyncSap = pairs => {
+    const m = new Map(pairs.map(x=>[x.id,x.qty]));
+    setRaw(p=>p.map(i=> (m.has(i.id) && !i.pulled && !i.returned) ? applyQty(i, m.get(i.id)) : i));
+    t_(`${pairs.length} barang disamakan dengan SAP`);
   };
   const onPull= (id, name) => {
     if (!confirm(`Tarik "${name}" dari rak?\n\nBarang akan dipindah ke riwayat dan tidak muncul di board lagi.`)) return;
@@ -2354,7 +2555,7 @@ export default function App() {
   };
   const onDel = id  => { if(!confirm("Hapus barang ini?"))return; setRaw(p=>p.filter(i=>i.id!==id)); t_("Barang dihapus"); };
 
-  const cardProps = { onMd, onQty, onPull, onRet, onBatalRetur, onEdit:openEdit, onDel };
+  const cardProps = { sap, onArchive, onMd, onQty, onPull, onRet, onBatalRetur, onEdit:openEdit, onDel };
 
   // Handle widget tap → switch to "all" tab with correct filter
   const handleWidgetNav = (type, urgLevel) => {
@@ -2392,14 +2593,7 @@ export default function App() {
     // Auto arsip: barang sudah diretur → langsung hilang dari board (pindah ke riwayat/laporan)
     // (skip kalau user sengaja filter fase "return" — biar tetap bisa dicek manual)
     if (tab!=="arsip" && phaseF!=="return") arr=arr.filter(i=>!i.returned);
-    // Auto arsip: markdown habis terjual (qty=0) lebih dari 3 hari → hilang dari board
-    // (skip kalau user sengaja filter fase "sold_out")
-    if (tab!=="arsip" && phaseF!=="sold_out") arr=arr.filter(i=>{
-      if (i.phase!=="sold_out") return true;
-      if (!i.soldOutAt) return true; // belum ada timestamp, tetap tampil dulu
-      const daysSinceSoldOut = Math.floor((Date.now()-new Date(i.soldOutAt).getTime())/86400000);
-      return daysSinceSoldOut < 3;
-    });
+    // Markdown habis (qty=0) → langsung diarsipkan lewat flag `archived` (lihat applyQty); barang arsip sudah dikeluarkan dari `items`
     if (tab==="today")   arr=arr.filter(i=>i.urg.level>=1);
     return [...arr].sort((a,b)=>{
       if (sortBy==="urgency") return b.urg.level-a.urg.level||a.days-b.days;
@@ -2443,7 +2637,7 @@ export default function App() {
 
       {formData && <FormModal initial={formData} onSave={saveItem} onClose={close} allItems={raw}/>}
       {showTgSetup && <TelegramSetupModal onClose={()=>setShowTgSetup(false)}/>}
-      {showSap && <SapImportModal onClose={()=>setShowSap(false)}/>}
+      {showSap && <SapImportModal items={raw} onChanged={()=>setSap(loadSap())} onSyncAll={onSyncSap} onSyncNames={onSyncNames} onClose={()=>setShowSap(false)}/>}
 
       {/* ── Header ── */}
       <div style={{ background:isDark?"rgba(8,11,18,.95)":"rgba(248,250,252,.95)",backdropFilter:"blur(16px)",borderBottom:`1px solid ${C.line}`,padding:"14px 16px",position:"sticky",top:0,zIndex:100 }}>
@@ -2472,7 +2666,7 @@ export default function App() {
             <button onClick={()=>setShowMore(p=>!p)} style={{ background:showMore?C.accentDim:"transparent",border:"none",color:showMore?C.accent:C.sub,padding:"7px 10px",borderRadius:8,fontSize:16,fontWeight:700,cursor:"pointer",lineHeight:1 }}>⋮</button>
             {showMore && (
               <div style={{ position:"absolute",top:"calc(100% + 6px)",right:0,background:C.card,border:`1px solid ${C.line}`,borderRadius:12,padding:5,zIndex:300,minWidth:150,boxShadow:"0 8px 24px rgba(0,0,0,.25)" }}>
-                {[{k:"gondola",l:"🗺️ Gondola"},{k:"analytics",l:"📊 Analitik"},{k:"jadwal",l:"📅 Jadwal Cek"}].map(t=>(
+                {[{k:"gondola",l:"🗺️ Gondola"},{k:"analytics",l:"📊 Analitik"},{k:"jadwal",l:"📅 Jadwal Cek"},{k:"arsip",l:`📦 Arsip${allItems.filter(i=>i.archived).length?` (${allItems.filter(i=>i.archived).length})`:""}`}].map(t=>(
                   <button key={t.k} onClick={()=>{ setTab(t.k); setShowMore(false); }} style={{ display:"block",width:"100%",background:tab===t.k?C.accentDim:"transparent",border:"none",color:tab===t.k?C.accent:C.text,padding:"10px 13px",borderRadius:8,fontSize:13,fontWeight:600,textAlign:"left",cursor:"pointer" }}>{t.l}</button>
                 ))}
                 <div style={{ height:1, background:C.line, margin:"4px 2px" }}/>
@@ -2489,6 +2683,7 @@ export default function App() {
         {tab==="gondola" && <GondolaMapView items={items} onFilter={handleGondolaFilter}/>}
         {tab==="analytics" && <Analytics items={items}/>}
         {tab==="jadwal" && <JadwalCekView/>}
+        {tab==="arsip" && <ArsipView items={allItems.filter(i=>i.archived)} onRestore={onRestore} onDel={onDel}/>}
         {tab==="catatan" && <CatatanView items={raw.map(enrich)} onEdit={openEdit} onToggleCatat={onToggleCatat}/>}
         {tab==="laporan" && <LaporanView items={raw} onBatalRetur={onBatalRetur}/>}
 
