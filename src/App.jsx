@@ -70,7 +70,7 @@ function enrich(item) {
   // Barang "Bisa Retur" (toggle ON) sepenuhnya skip alur markdown.
   // Tidak ada diskon 30/50/70% sama sekali — dianggap barang normal
   // sampai masuk H-30, baru dianggap harus diretur ke supplier.
-  const isReturnItem = !!item.canReturn;
+  const isReturnItem = false; // retur kini diputuskan di akhir (tombol Tarik / Retur), bukan saat input
   const rawMd = getMd(days, item.isImport);
   const md = isReturnItem ? { pct:0, tier:null } : rawMd;
 
@@ -659,7 +659,7 @@ function QuickWidget({ items, onNavigate }) {
   const kritis   = items.filter(i=>i.urg.level>=3 && i.days>=0);
   const mdReady  = items.filter(i=>i.phase==="pending_md");
   const pullReady= items.filter(i=>i.phase==="pull");
-  const retReady = items.filter(i=>i.phase==="return" && i.days>=0);
+  const mdDone   = items.filter(i=>i.phase==="done_md");
 
   // Gondola paling urgent
   const gondolaScore = Object.keys(GONDOLAS).map(k=>({
@@ -693,13 +693,13 @@ function QuickWidget({ items, onNavigate }) {
       </div>
 
       {/* Stats row */}
-      {!allSafe && (
+      {(!allSafe || mdDone.length>0) && (
         <div style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:1, background:C.line, margin:"0 0 0 0" }}>
           {[
             { l:"Kritis",  v:kritis.length,    c:C.rose,   bg:C.roseDim,   phase:"all",        urg:4 },
             { l:"Tarik",   v:pullReady.length, c:C.orange, bg:C.orangeDim, phase:"pull",       urg:null },
             { l:"Markdown",v:mdReady.length,   c:C.amber,  bg:C.amberDim,  phase:"pending_md", urg:null },
-            { l:"Retur",   v:retReady.length,  c:C.purple, bg:C.purpleDim, phase:"return",     urg:null },
+            { l:"Sudah MD",v:mdDone.length,    c:C.green,  bg:C.greenDim,  phase:"done_md",    urg:null },
           ].map(s=>(
             <div key={s.l}
               onClick={()=>s.v>0 && onNavigate(s.phase, s.urg)}
@@ -877,7 +877,7 @@ function Analytics({ items }) {
 }
 
 // ─── Action Card ───────────────────────────────────────────────────────────────
-function ActionCard({ item, sap, onArchive, onMd, onQty, onPull, onRet, onBatalRetur, onEdit, onDel }) {
+function ActionCard({ item, sapMap, onSyncSap, onArchive, onMd, onQty, onPull, onRet, onBatalRetur, onEdit, onDel }) {
   const [open, setOpen] = useState(false);
   const mdc = item.md.tier ? getMDC()[item.md.tier] : null;
   const urg = item.urg;
@@ -895,9 +895,9 @@ function ActionCard({ item, sap, onArchive, onMd, onQty, onPull, onRet, onBatalR
     pending_md: item.needsUpgrade ? `Diskon naik ke ${item.md.pct}% — update harga rak` : `Update harga rak −${item.md.pct}%`,
     done_md:    "Sudah markdown — tunggu H-7",
     sold_out:   "Stok markdown habis",
-    pull:       "Tarik dari rak hari ini",
+    pull:       "Tarik atau retur hari ini",
     return:     "Kembalikan ke supplier",
-    expired:    "Sudah expired — segera proses",
+    expired:    "Sudah expired — tarik atau retur",
   }[item.phase] || null;
 
   return (
@@ -942,21 +942,22 @@ function ActionCard({ item, sap, onArchive, onMd, onQty, onPull, onRet, onBatalR
         )}
       </div>
 
-      {/* Badge sinkron SAP */}
+      {/* Badge sinkron SAP — per barcode; kalau ada beberapa exp, qty SAP = total semua batch */}
       {(()=>{
-        if (!sap || item.pulled || item.returned) return null;
-        const hit = sapLookup(sap, item.barcode);
-        if (!hit) return null;
-        const sq = Math.max(0, parseInt(hit.qty)||0);
-        const d  = sq - item.qty;
+        if (!sapMap || item.pulled || item.returned) return null;
+        const gr = sapMap.get(normBarcode(item.barcode));
+        if (!gr) return null;
+        const d = gr.sap - gr.app;
+        const multi = gr.items.length > 1;
+        const tag = multi ? ` · ${gr.items.length} exp` : "";
         return (
           <div style={{ padding:"0 14px 12px 19px", display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
             {d===0
-              ? <Pill ch={`SAP ${sq} ✓ cocok`} color={C.green} dim={C.greenDim} bdr={C.greenBorder}/>
+              ? <Pill ch={`SAP ${gr.sap} ✓ cocok${tag}`} color={C.green} dim={C.greenDim} bdr={C.greenBorder}/>
               : <>
-                  <Pill ch={`SAP ${sq} · app ${item.qty} · selisih ${d>0?"+":"−"}${Math.abs(d)}`} color={C.amber} dim={C.amberDim} bdr={C.amberBorder}/>
-                  <button onClick={()=>{ onQty(item.id, sq); if(navigator.vibrate) navigator.vibrate(30); }} style={{ background:"transparent", border:`1px solid ${C.amberBorder}`, color:C.amber, borderRadius:8, padding:"6px 11px", fontSize:11.5, fontWeight:700, cursor:"pointer", minHeight:32 }}>
-                    samakan qty
+                  <Pill ch={`SAP ${gr.sap} · app ${gr.app}${tag} · selisih ${d>0?"+":"−"}${Math.abs(d)}`} color={C.amber} dim={C.amberDim} bdr={C.amberBorder}/>
+                  <button onClick={()=>{ onSyncSap(gr.alloc); if(navigator.vibrate) navigator.vibrate(30); }} style={{ background:"transparent", border:`1px solid ${C.amberBorder}`, color:C.amber, borderRadius:8, padding:"6px 11px", fontSize:11.5, fontWeight:700, cursor:"pointer", minHeight:32 }}>
+                    {multi ? "samakan (exp terlama dulu)" : "samakan qty"}
                   </button>
                 </>
             }
@@ -972,9 +973,6 @@ function ActionCard({ item, sap, onArchive, onMd, onQty, onPull, onRet, onBatalR
             <Pill ch={urg.tag} color={urg.color} dim={`${urg.color}20`} bdr={`${urg.color}40`}/>
             {item.gondola && <LocBadge gondola={item.gondola} section={item.section}/>}
             {mdc && <Pill ch={<>{Ic.tag}−{item.md.pct}%</>} color={mdc.t} dim={mdc.d} bdr={mdc.b}/>}
-            {item.phase==="return"
-              ? <Pill ch={<>{Ic.ret} Retur</>} color={C.purple} dim={C.purpleDim} bdr={C.purpleBorder}/>
-              : <Pill ch={item.canReturn ? "Bisa retur nanti" : "Tidak retur"} color={C.faint} dim="transparent" bdr={C.line}/>}
           </div>
           {item.phase==="pending_md" && (
             <button onClick={()=>onMd(item.id, item.md.pct)} style={{ width:"100%", background:C.accent, border:"none", color:"#08090D", padding:"11px", borderRadius:11, fontSize:13, fontWeight:700, display:"flex", alignItems:"center", justifyContent:"center", gap:7, cursor:"pointer" }}>
@@ -1004,22 +1002,15 @@ function ActionCard({ item, sap, onArchive, onMd, onQty, onPull, onRet, onBatalR
               Stok markdown habis terjual
             </div>
           )}
-          {item.phase==="pull" && (
-            <button onClick={()=>onPull(item.id, item.name)} style={{ width:"100%", background:C.rose, border:"none", color:"#08090D", padding:"11px", borderRadius:11, fontSize:13, fontWeight:700, cursor:"pointer" }}>
-              Tandai sudah ditarik dari rak
-            </button>
-          )}
-          {item.phase==="return" && (
-            <>
-              {item.skipMd && (
-                <div style={{ background:C.purpleDim, border:`1px solid ${C.purpleBorder}`, borderRadius:10, padding:"8px 11px", fontSize:11.5, color:C.purple, fontWeight:600, textAlign:"center" }}>
-                  Barang ini bisa diretur — tidak perlu dimarkdown
-                </div>
-              )}
-              <button onClick={()=>onRet(item.id, item.name)} style={{ width:"100%", background:"transparent", border:`1px solid ${C.purpleBorder}`, color:C.purple, padding:"10px", borderRadius:11, fontSize:12.5, fontWeight:600, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6 }}>
-                {Ic.ret} Proses retur ke supplier
+          {(item.phase==="pull" || item.phase==="expired") && (
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:7 }}>
+              <button onClick={()=>onPull(item.id, item.name)} style={{ background:C.rose, border:"none", color:"#08090D", padding:"11px", borderRadius:11, fontSize:13, fontWeight:700, cursor:"pointer" }}>
+                Sudah ditarik
               </button>
-            </>
+              <button onClick={()=>onRet(item.id, item.name)} style={{ background:"transparent", border:`1px solid ${C.purpleBorder}`, color:C.purple, padding:"11px", borderRadius:11, fontSize:13, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6 }}>
+                {Ic.ret} Sudah diretur
+              </button>
+            </div>
           )}
           <button onClick={()=>onArchive(item.id)} style={{ width:"100%", background:"transparent", border:`1px solid ${C.line}`, color:C.sub, padding:"9px", borderRadius:10, fontSize:12, fontWeight:600, cursor:"pointer" }}>
             Arsipkan (sembunyikan dari board)
@@ -1076,7 +1067,13 @@ function FormModal({ initial, onSave, onClose, allItems=[] }) {
       // Barang baru: begitu barcode cocok dengan data SAP, nama & qty terisi otomatis
       if (k==="barcode" && !p.id) {
         const hit = sapLookup(sap, v);
-        if (hit) { next.name = hit.name; next.qty = String(hit.qty); }
+        if (hit) {
+          next.name = hit.name;
+          // qty SAP = total semua exp → kurangi qty batch lain yang sudah tercatat
+          const other = allItems.filter(i=>normBarcode(i.barcode)===normBarcode(v) && !i.pulled && !i.returned && !i.archived).reduce((a,i)=>a+(parseInt(i.qty)||0),0);
+          next.qty = String(Math.max(0, (parseInt(hit.qty)||0) - other));
+          if (hit.price>0 && !(parseFloat(p.price)>0)) next.price = String(hit.price);
+        }
       }
       return next;
     });
@@ -1085,18 +1082,23 @@ function FormModal({ initial, onSave, onClose, allItems=[] }) {
   const sapHit = sapLookup(sap, f.barcode);
 
   // Cek duplikat barcode
-  const dupItem = f.barcode.trim().length > 0 && !forceAdd
-    ? allItems.find(i => i.barcode === f.barcode.trim() && i.id !== (initial.id||null))
-    : null;
+  // Hanya dianggap dobel kalau barcode DAN exp sama. Barcode sama + exp beda = batch baru (boleh langsung).
+  const bcKey = normBarcode(f.barcode.trim());
+  const sameBarcode = f.barcode.trim().length > 0
+    ? allItems.filter(i => normBarcode(i.barcode)===bcKey && i.id!==(initial.id||null) && !i.pulled && !i.returned && !i.archived)
+    : [];
+  const dupItem = !forceAdd ? (sameBarcode.find(i => !f.expDate || i.expDate===f.expDate) || null) : null;
+  const otherBatches = f.expDate ? sameBarcode.filter(i => i.expDate!==f.expDate) : [];
+  const existingQty  = sameBarcode.reduce((a,i)=>a+(parseInt(i.qty)||0), 0);
   const days   = f.expDate ? getDays(f.expDate) : null;
   const rawMdPrev = days!==null ? getMd(days, f.isImport) : null;
   const isH30Prev = days!==null && days>=0 && days<=30;
   // Kalau toggle "Bisa Retur" aktif, skip semua preview diskon — tampilkan info retur H-30 saja
-  const mdPrev = f.canReturn ? null : rawMdPrev;
+  const mdPrev = rawMdPrev;
 
   const submit = () => {
     if (!f.barcode.trim()||!f.name.trim()||!f.expDate) return;
-    onSave({ ...f, qty:parseInt(f.qty)||0, price:parseFloat(f.price)||0 });
+    onSave({ ...f, canReturn:false, qty:parseInt(f.qty)||0, price:parseFloat(f.price)||0 });
   };
 
   return (
@@ -1137,7 +1139,7 @@ function FormModal({ initial, onSave, onClose, allItems=[] }) {
                 </div>
                 {sapHit && (
                   <div style={{ fontSize:10.5, color:C.green, marginTop:5, fontWeight:600 }}>
-                    ✓ Data SAP: stok {sapHit.qty}
+                    ✓ Data SAP: stok {sapHit.qty}{sapHit.price>0 && ` · harga ${fmtRp(sapHit.price)}`}{existingQty>0 && !f.id && ` (total semua exp; batch lain sudah ${existingQty})`}
                     {f.id && String(sapHit.qty)!==String(f.qty) && (
                       <button type="button" onClick={()=>setF(p=>({...p,qty:String(sapHit.qty)}))} style={{ marginLeft:8, background:"transparent", border:`1px solid ${C.greenBorder}`, color:C.green, borderRadius:6, padding:"1px 7px", fontSize:10, cursor:"pointer" }}>
                         pakai qty SAP
@@ -1157,7 +1159,7 @@ function FormModal({ initial, onSave, onClose, allItems=[] }) {
                     <div style={{ flexShrink:0, color:C.amber, paddingTop:1 }}>{Ic.alert}</div>
                     <div style={{ flex:1 }}>
                       <div style={{ fontWeight:700, fontSize:12.5, color:C.amber, marginBottom:4 }}>
-                        Barcode ini sudah ada di sistem!
+                        Barcode dan exp ini sudah ada di sistem!
                       </div>
                       <div style={{ fontSize:12, color:C.text, fontWeight:600, marginBottom:2 }}>{dupItem.name}</div>
                       <div style={{ fontSize:11, color:C.sub, marginBottom:8 }}>
@@ -1172,6 +1174,12 @@ function FormModal({ initial, onSave, onClose, allItems=[] }) {
                       </div>
                     </div>
                   </div>
+                </div>
+              )}
+
+              {!dupItem && otherBatches.length>0 && (
+                <div style={{ gridColumn:"1/-1", background:C.cardHi, border:`1px solid ${C.line}`, borderRadius:11, padding:"9px 12px", fontSize:11.5, color:C.sub, lineHeight:1.5 }}>
+                  Barcode ini sudah ada dengan exp lain: {otherBatches.map(i=>`${new Date(i.expDate).toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"2-digit"})} (${i.qty} pcs)`).join(", ")}. Barang ini dicatat sebagai <b style={{ color:C.text }}>batch baru</b>.
                 </div>
               )}
 
@@ -1226,18 +1234,6 @@ function FormModal({ initial, onSave, onClose, allItems=[] }) {
               <GondolaPicker gondola={f.gondola||null} section={f.section||null} onChange={(g,s)=>setF(p=>({...p,gondola:g,section:s}))}/>
             </div>
 
-            <div style={{ display:"flex",alignItems:"center",gap:10 }}>
-              <Toggle on={f.canReturn} onChange={v=>set("canReturn",v)}/>
-              <span style={{ fontSize:12.5,color:f.canReturn?C.purple:C.faint,fontWeight:600 }}>
-                {f.canReturn?"Bisa diretur — skip markdown":"Tidak bisa diretur"}
-              </span>
-            </div>
-            {f.canReturn && (
-              <div style={{ fontSize:11, color:C.faint, marginTop:-4 }}>
-                Barang ini tidak akan masuk diskon markdown. Dianggap normal sampai H-30, baru muncul di notif "perlu diretur ke supplier".
-              </div>
-            )}
-
             {/* Warning tanggal backdate / expired */}
             {days !== null && days < 0 && (
               <div style={{ background:C.roseDim,border:`1px solid ${C.roseBorder}`,borderRadius:11,padding:"10px 13px",display:"flex",alignItems:"center",gap:8 }}>
@@ -1256,14 +1252,7 @@ function FormModal({ initial, onSave, onClose, allItems=[] }) {
                 </span>
               </div>
             )}
-            {f.canReturn && days!==null && days>=0 && (
-              <div style={{ background:C.purpleDim, border:`1px solid ${C.purpleBorder}`, borderRadius:11, padding:"10px 13px", display:"flex", alignItems:"center", gap:8 }}>
-                <span style={{ color:C.purple }}>{Ic.ret}</span>
-                <span style={{ fontSize:12.5, color:C.purple, fontWeight:700 }}>
-                  {isH30Prev ? "Sudah H-30 — masuk notif retur sekarang" : `Akan masuk notif retur saat H-30 (${days-30} hari lagi)`}
-                </span>
-              </div>
-            )}
+
           </div>
 
           <div style={{ display:"grid",gridTemplateColumns:"1fr auto",gap:8,marginTop:6 }}>
@@ -1316,7 +1305,7 @@ function LaporanView({ items, onBatalRetur }) {
   // Nilai total diretur (diselamatkan)
   const nilaiRetur = returned.reduce((s,i) => s+(parseFloat(i.price)||0)*(parseInt(i.qty)||1), 0);
   // Nilai total ditarik (loss)
-  const nilaiTarik = pulled.filter(i=>!i.canReturn).reduce((s,i) => s+(parseFloat(i.price)||0)*(parseInt(i.qty)||1), 0);
+  const nilaiTarik = pulled.reduce((s,i) => s+(parseFloat(i.price)||0)*(parseInt(i.qty)||1), 0);
 
   // Per gondola breakdown
   const gondolaBreakdown = Object.entries(GONDOLAS).map(([k,g]) => ({
@@ -1584,7 +1573,6 @@ function CatatanView({ items, onEdit, onToggleCatat }) {
           <option value="all">Semua status</option>
           <option value="md">Ada diskon</option>
           <option value="pull">Siap tarik</option>
-          <option value="retur">Retur</option>
         </select>
         {/* Hide sudah dicatat */}
         <button onClick={()=>setHideCatat(p=>!p)} style={{ background:hideCatat?C.greenDim:C.card, border:`1px solid ${hideCatat?C.greenBorder:C.line}`, color:hideCatat?C.green:C.sub, padding:"5px 11px", borderRadius:8, fontSize:11.5, fontWeight:600, cursor:"pointer", marginLeft:"auto" }}>
@@ -1812,14 +1800,13 @@ function buildDailySummary(items) {
   const kritis  = items.filter(i=>i.urg.level>=3 && i.days>=0);
   const md      = items.filter(i=>i.phase==="pending_md");
   const pull    = items.filter(i=>i.phase==="pull");
-  const retur   = items.filter(i=>i.phase==="return" && i.days>=0);
   const expired = items.filter(i=>i.days<0 && i.days>=-7);
 
   const fmtList = (arr, max=5) => arr.slice(0,max).map(i=>
     `• ${i.name}${i.gondola?` (${i.section||i.gondola})`:""} — ${i.days<0?"expired":`${i.days}h`}`
   ).join("\n") + (arr.length>max?`\n...dan ${arr.length-max} lainnya`:"");
 
-  if (kritis.length===0 && md.length===0 && pull.length===0 && retur.length===0) {
+  if (kritis.length===0 && md.length===0 && pull.length===0) {
     return `✅ <b>ExpTracker — Semua Aman</b>\n\nTidak ada barang yang perlu tindakan hari ini. 🎉`;
   }
 
@@ -1827,7 +1814,6 @@ function buildDailySummary(items) {
 
   if (pull.length) msg += `🚨 <b>Siap Tarik (${pull.length})</b>\n${fmtList(pull)}\n\n`;
   if (md.length)   msg += `🏷️ <b>Perlu Markdown (${md.length})</b>\n${fmtList(md)}\n\n`;
-  if (retur.length)msg += `🔄 <b>Perlu Retur (${retur.length})</b>\n${fmtList(retur)}\n\n`;
   if (expired.length) msg += `💀 <b>Expired (${expired.length})</b>\n${fmtList(expired,3)}\n\n`;
 
   msg += `<i>Buka ExpTracker untuk detail & aksi.</i>`;
@@ -2147,24 +2133,58 @@ function sapLookup(sap, barcode) {
   const key = normBarcode(barcode);
   if (!key) return null;
   const hit = sap.rows[key];
-  return hit ? { name:hit[0], qty:hit[1], article:hit[2] } : null;
+  return hit ? { name:hit[0], qty:hit[1], article:hit[2], price:hit[3]||0 } : null;
 }
 
-// Bandingkan qty barang di app dengan data SAP (barang sudah ditarik/diretur dilewati)
-function sapCompare(sap, rawItems) {
-  const res = { same:[], diff:[], missing:[], nameDiff:[] };
-  if (!sap) return res;
+// Bagi qty SAP (total semua batch satu barcode) ke tiap batch:
+// kalau turun → dikurangi dari exp TERLAMA dulu (batch lama terjual duluan); kalau naik → ditambah ke exp terbaru.
+function allocSap(itemsAsc, S) {
+  const qs = itemsAsc.map(i=>({ id:i.id, q:parseInt(i.qty)||0, orig:parseInt(i.qty)||0, archived:!!i.archived }));
+  let delta = S - qs.reduce((a,x)=>a+x.q, 0);
+  if (delta < 0) {
+    for (const x of qs) { if (delta===0) break; const t = Math.min(x.q, -delta); x.q -= t; delta += t; }
+  } else if (delta > 0) {
+    const tgt = [...qs].reverse().find(x=>!x.archived) || qs[qs.length-1];
+    tgt.q += delta;
+  }
+  return qs.filter(x=>x.q!==x.orig).map(x=>({ id:x.id, qty:x.q }));
+}
+// Kelompokkan barang per barcode lalu bandingkan total qty app dengan SAP (barang ditarik/diretur dilewati)
+function sapGroups(sap, rawItems) {
+  const out = { groups:[], missing:[], nameDiff:[], priceDiff:[] };
+  if (!sap) return out;
+  const byKey = new Map();
   for (const i of rawItems) {
     if (i.pulled || i.returned) continue;
     const hit = sapLookup(sap, i.barcode);
-    if (!hit) { res.missing.push(i); continue; }
-    const app = parseInt(i.qty) || 0;
-    const sq  = Math.max(0, parseInt(hit.qty) || 0);
-    const sn  = String(hit.name || "").trim();
-    if (sn && sn.toLowerCase() !== String(i.name || "").trim().toLowerCase()) res.nameDiff.push({ item:i, cur:i.name, sap:sn });
-    (app===sq ? res.same : res.diff).push({ item:i, app, sap:sq });
+    if (!hit) { out.missing.push(i); continue; }
+    const key = normBarcode(i.barcode);
+    if (!byKey.has(key)) byKey.set(key, { key, hit, items:[] });
+    byKey.get(key).items.push(i);
+    const sp = parseInt(hit.price) || 0;
+    if (sp > 0 && Math.round(parseFloat(i.price)||0) !== sp) out.priceDiff.push({ item:i, cur:parseFloat(i.price)||0, sap:sp });
+    const sn = String(hit.name || "").trim();
+    if (sn && sn.toLowerCase() !== String(i.name || "").trim().toLowerCase()) out.nameDiff.push({ item:i, cur:i.name, sap:sn });
   }
-  return res;
+  for (const g of byKey.values()) {
+    g.items.sort((a,b)=>String(a.expDate).localeCompare(String(b.expDate)));
+    g.app   = g.items.reduce((a,i)=>a+(parseInt(i.qty)||0), 0);
+    g.sap   = Math.max(0, parseInt(g.hit.qty)||0);
+    g.name  = g.items[0].name;
+    g.alloc = allocSap(g.items, g.sap);
+    out.groups.push(g);
+  }
+  return out;
+}
+function sapCompare(sap, rawItems) {
+  const r = sapGroups(sap, rawItems);
+  return {
+    same: r.groups.filter(g=>g.app===g.sap),
+    diff: r.groups.filter(g=>g.app!==g.sap),
+    missing: r.missing,
+    nameDiff: r.nameDiff,
+    priceDiff: r.priceDiff,
+  };
 }
 // Ubah qty satu barang; isi soldOutAt kalau markdown baru habis (dipakai onQty & sinkron SAP)
 function applyQty(i, v) {
@@ -2193,25 +2213,41 @@ async function parseSapFile(file) {
   const cArt  = head.findIndex(h => h==="article");
   const cName = head.findIndex(h => h.includes("description") || h.includes("nama"));
   const cQty  = head.findIndex(h => h==="qty" || h.includes("stok") || h.includes("stock"));
+  // Kolom harga jual (abaikan kolom harga modal/beli kalau ada)
+  const isModal = h => /modal|beli|cost|hpp/.test(h);
+  let cPrice = head.findIndex(h => /harga|price/.test(h) && /jual/.test(h) && !isModal(h));
+  if (cPrice < 0) cPrice = head.findIndex(h => /harga|price/.test(h) && !isModal(h));
   if (cName < 0) throw new Error('Kolom nama ("Article Description") tidak ditemukan');
   if (cQty  < 0) throw new Error('Kolom "qty" tidak ditemukan');
 
+  const parsePrice = v => {
+    if (typeof v === "number") return Math.round(v) || 0;
+    const t = String(v ?? "").trim();
+    if (!t || t.startsWith("#")) return 0;                       // "#N/A" dll → tanpa harga
+    const n = /^\d+(\.\d{1,2})?$/.test(t) ? parseFloat(t) : parseFloat(t.replace(/[^\d,]/g,"").replace(",","."));
+    return Math.round(n) || 0;
+  };
+
   const rows = {};
-  let count = 0;
+  let count = 0, skipped = 0, priced = 0;
   for (let r = hIdx+1; r < grid.length; r++) {
     const row = grid[r];
-    const bc = normBarcode(row[cBar]);
+    const rawBc = String(row[cBar] ?? "").trim();
+    if (!rawBc) continue;
+    if (!/^\d{5,}$/.test(rawBc)) { skipped++; continue; }        // barcode rusak (mis. "8.5") dilewati
+    const bc = normBarcode(rawBc);
     if (!bc) continue;
     const name = String(row[cName] ?? "").trim();
     const qty  = parseInt(String(row[cQty] ?? "").replace(/[^\d-]/g,"")) || 0;
     const art  = cArt >= 0 ? String(row[cArt] ?? "").trim() : "";
-    if (rows[bc]) { rows[bc][1] += qty; }          // barcode kembar → qty dijumlahkan
-    else          { rows[bc] = [name, qty, art]; count++; }
+    const price = cPrice >= 0 ? parsePrice(row[cPrice]) : 0;
+    if (rows[bc]) { rows[bc][1] += qty; if (!rows[bc][3] && price) { rows[bc][3] = price; priced++; } }   // barcode kembar → qty dijumlahkan
+    else          { rows[bc] = [name, qty, art, price]; count++; if (price) priced++; }
   }
-  return { rows, count };
+  return { rows, count, skipped, priced };
 }
 
-function SapImportModal({ onClose, items=[], onChanged, onSyncAll, onSyncNames }) {
+function SapImportModal({ onClose, items=[], onChanged, onSyncAll, onSyncNames, onSyncPrices }) {
   const [sap, setSap]   = useState(loadSap);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg]   = useState(null);
@@ -2226,10 +2262,18 @@ function SapImportModal({ onClose, items=[], onChanged, onSyncAll, onSyncNames }
     if (navigator.vibrate) navigator.vibrate([40,30,40]);
   };
 
+  const syncPrices = () => {
+    if (!cmp.priceDiff.length) return;
+    if (!confirm(`Ganti harga ${cmp.priceDiff.length} barang mengikuti SAP?\n\nHarga lama akan tertimpa.`)) return;
+    onSyncPrices?.(cmp.priceDiff.map(d=>({ id:d.item.id, price:d.sap })));
+    setMsg({ ok:true, txt:`${cmp.priceDiff.length} harga disamakan dengan SAP` });
+    if (navigator.vibrate) navigator.vibrate([40,30,40]);
+  };
+
   const syncAll = () => {
     if (!cmp.diff.length) return;
     if (!confirm(`Samakan qty ${cmp.diff.length} barang dengan data SAP?`)) return;
-    onSyncAll?.(cmp.diff.map(d=>({ id:d.item.id, qty:d.sap })));
+    onSyncAll?.(cmp.diff.flatMap(d=>d.alloc));
     setMsg({ ok:true, txt:`${cmp.diff.length} barang disamakan dengan SAP` });
     if (navigator.vibrate) navigator.vibrate([40,30,40]);
   };
@@ -2239,13 +2283,13 @@ function SapImportModal({ onClose, items=[], onChanged, onSyncAll, onSyncNames }
     if (!file) return;
     setBusy(true); setMsg(null);
     try {
-      const { rows, count } = await parseSapFile(file);
+      const { rows, count, skipped, priced } = await parseSapFile(file);
       if (!count) throw new Error("Tidak ada baris barang yang terbaca");
-      const data = { updatedAt:new Date().toISOString(), fileName:file.name, count, rows };
+      const data = { updatedAt:new Date().toISOString(), fileName:file.name, count, priced, skipped, rows };
       if (!saveSap(data)) throw new Error("Penyimpanan HP penuh — file terlalu besar");
       setSap(data);
       onChanged?.();
-      setMsg({ ok:true, txt:`Berhasil — ${count} barang terbaca` });
+      setMsg({ ok:true, txt:`Berhasil — ${count} barang terbaca, ${priced} punya harga${skipped?` · ${skipped} baris dilewati (barcode tidak valid)`:""}` });
       if (navigator.vibrate) navigator.vibrate(40);
     } catch (err) {
       setMsg({ ok:false, txt: err.message || "Gagal membaca file" });
@@ -2271,13 +2315,13 @@ function SapImportModal({ onClose, items=[], onChanged, onSyncAll, onSyncNames }
         </div>
 
         <div style={{ background:C.accentDim, border:`1px solid ${C.accentBorder}`, borderRadius:12, padding:"11px 13px", marginBottom:14, fontSize:12, color:C.sub, lineHeight:1.6 }}>
-          Upload file stok on display dari SAP (.xls / .xlsx / .csv). Setelah itu, saat scan atau ketik barcode di form Tambah Barang, <b style={{color:C.accent}}>nama dan qty terisi otomatis</b>.
+          Upload file stok on display dari SAP (.xls / .xlsx / .csv). Setelah itu, saat scan atau ketik barcode di form Tambah Barang, <b style={{color:C.accent}}>nama, qty, dan harga terisi otomatis</b>.
         </div>
 
         {sap ? (
           <div style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:12, padding:"12px 14px", marginBottom:14 }}>
             <div style={{ fontSize:10.5, color:C.faint, marginBottom:4 }}>DATA SAAT INI</div>
-            <div style={{ fontSize:14, fontWeight:700, color:C.text }}>{sap.count.toLocaleString("id-ID")} barang</div>
+            <div style={{ fontSize:14, fontWeight:700, color:C.text }}>{sap.count.toLocaleString("id-ID")} barang{sap.priced!=null && <span style={{ fontSize:11.5, fontWeight:600, color:C.sub }}> · {sap.priced.toLocaleString("id-ID")} punya harga</span>}</div>
             <div style={{ fontSize:11.5, color:C.sub, marginTop:3 }}>
               {sap.fileName} · diimport {new Date(sap.updatedAt).toLocaleString("id-ID",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}
             </div>
@@ -2312,12 +2356,17 @@ function SapImportModal({ onClose, items=[], onChanged, onSyncAll, onSyncNames }
               <>
                 <div style={{ maxHeight:200, overflowY:"auto", marginTop:10, display:"flex", flexDirection:"column", gap:5 }}>
                   {cmp.diff.map(d=>(
-                    <div key={d.item.id} style={{ display:"flex", justifyContent:"space-between", gap:8, fontSize:11.5, color:C.text, background:C.cardHi, borderRadius:8, padding:"6px 9px" }}>
-                      <span style={{ overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", minWidth:0 }}>{d.item.name}</span>
+                    <div key={d.key} style={{ display:"flex", justifyContent:"space-between", gap:8, fontSize:11.5, color:C.text, background:C.cardHi, borderRadius:8, padding:"6px 9px" }}>
+                      <span style={{ overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", minWidth:0 }}>{d.name}{d.items.length>1 && <span style={{ color:C.faint }}> · {d.items.length} exp</span>}</span>
                       <span style={{ color:C.amber, fontWeight:700, whiteSpace:"nowrap" }}>app {d.app} → SAP {d.sap}</span>
                     </div>
                   ))}
                 </div>
+                {cmp.diff.some(d=>d.items.length>1) && (
+                  <div style={{ fontSize:10.5, color:C.faint, marginTop:8, lineHeight:1.5 }}>
+                    Barcode dengan beberapa exp: qty SAP adalah total semua batch. Selisih turun dikurangi dari exp terlama dulu.
+                  </div>
+                )}
                 <button onClick={syncAll} style={{ width:"100%", marginTop:10, background:C.amber, border:"none", color:"#08090D", padding:12, borderRadius:11, fontWeight:700, fontSize:13, cursor:"pointer" }}>
                   Samakan semua ({cmp.diff.length}) dengan SAP
                 </button>
@@ -2342,6 +2391,23 @@ function SapImportModal({ onClose, items=[], onChanged, onSyncAll, onSyncNames }
             </div>
             <button onClick={syncNames} style={{ width:"100%", marginTop:10, background:"transparent", border:`1px solid ${C.accentBorder}`, color:C.accent, padding:12, borderRadius:11, fontWeight:700, fontSize:13, cursor:"pointer" }}>
               Samakan nama ({cmp.nameDiff.length}) dengan SAP
+            </button>
+          </div>
+        )}
+
+        {sap && cmp.priceDiff.length>0 && (
+          <div style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:12, padding:"12px 14px", marginBottom:14 }}>
+            <div style={{ fontSize:10.5, color:C.faint, marginBottom:8 }}>HARGA BERBEDA DENGAN SAP ({cmp.priceDiff.length})</div>
+            <div style={{ maxHeight:200, overflowY:"auto", display:"flex", flexDirection:"column", gap:5 }}>
+              {cmp.priceDiff.map(d=>(
+                <div key={d.item.id} style={{ display:"flex", justifyContent:"space-between", gap:8, fontSize:11.5, background:C.cardHi, borderRadius:8, padding:"6px 9px" }}>
+                  <span style={{ color:C.text, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", minWidth:0 }}>{d.item.name}</span>
+                  <span style={{ color:C.amber, fontWeight:700, whiteSpace:"nowrap", fontVariantNumeric:"tabular-nums" }}>{d.cur>0 ? fmtRp(d.cur) : "kosong"} → {fmtRp(d.sap)}</span>
+                </div>
+              ))}
+            </div>
+            <button onClick={syncPrices} style={{ width:"100%", marginTop:10, background:"transparent", border:`1px solid ${C.accentBorder}`, color:C.accent, padding:12, borderRadius:11, fontWeight:700, fontSize:13, cursor:"pointer" }}>
+              Samakan harga ({cmp.priceDiff.length}) dengan SAP
             </button>
           </div>
         )}
@@ -2409,7 +2475,7 @@ function ArsipView({ items, onRestore, onDel }) {
 }
 
 // ─── ROOT ────────────────────────────────────────────────────────────────────
-const BLANK = { barcode:"",name:"",expDate:"",canReturn:true,isImport:false,price:"",qty:"1",gondola:null,section:null };
+const BLANK = { barcode:"",name:"",expDate:"",canReturn:false,isImport:false,price:"",qty:"1",gondola:null,section:null };
 
 export default function App() {
   const [isDark,     setIsDark]     = useState(()=>{ try{return localStorage.getItem("exptheme")!=="light"}catch{return true} });
@@ -2449,6 +2515,7 @@ export default function App() {
   },[showSplash, showMore]);
 
   const allItems = useMemo(()=>raw.map(enrich),[raw]);
+  const sapMap   = useMemo(()=>{ const m = new Map(); for (const g of sapGroups(sap, raw).groups) m.set(g.key, g); return m; },[sap, raw]);
   const items    = useMemo(()=>allItems.filter(i=>!i.archived),[allItems]); // board & widget tidak menghitung barang arsip
 
   // Sekali saat app dibuka: barang markdown yang sudah habis (qty 0) langsung diarsipkan
@@ -2530,6 +2597,12 @@ export default function App() {
     if(navigator.vibrate) navigator.vibrate(30);
     t_("Dikembalikan ke board");
   };
+  const onSyncPrices = pairs => {
+    const m = new Map(pairs.map(x=>[x.id,x.price]));
+    const now = new Date().toISOString();
+    setRaw(p=>p.map(i=> (m.has(i.id) && !i.pulled && !i.returned) ? { ...i, price:m.get(i.id), updatedAt:now } : i));
+    t_(`${pairs.length} harga disamakan dengan SAP`);
+  };
   const onSyncNames = pairs => {
     const m = new Map(pairs.map(x=>[x.id,x.name]));
     const now = new Date().toISOString();
@@ -2566,7 +2639,7 @@ export default function App() {
   };
   const onDel = id  => { if(!confirm("Hapus barang ini?"))return; setRaw(p=>p.filter(i=>i.id!==id)); t_("Barang dihapus"); };
 
-  const cardProps = { sap, onArchive, onMd, onQty, onPull, onRet, onBatalRetur, onEdit:openEdit, onDel };
+  const cardProps = { sapMap, onSyncSap, onArchive, onMd, onQty, onPull, onRet, onBatalRetur, onEdit:openEdit, onDel };
 
   // Handle widget tap → switch to "all" tab with correct filter
   const handleWidgetNav = (type, urgLevel) => {
@@ -2661,7 +2734,7 @@ export default function App() {
 
       {formData && <FormModal initial={formData} onSave={saveItem} onClose={close} allItems={raw}/>}
       {showTgSetup && <TelegramSetupModal onClose={()=>setShowTgSetup(false)}/>}
-      {showSap && <SapImportModal items={raw} onChanged={()=>setSap(loadSap())} onSyncAll={onSyncSap} onSyncNames={onSyncNames} onClose={()=>setShowSap(false)}/>}
+      {showSap && <SapImportModal items={raw} onChanged={()=>setSap(loadSap())} onSyncAll={onSyncSap} onSyncNames={onSyncNames} onSyncPrices={onSyncPrices} onClose={()=>setShowSap(false)}/>}
 
       {/* ── Header ── */}
       <div ref={headRef} style={{ background:isDark?"rgba(8,11,18,.95)":"rgba(248,250,252,.95)",backdropFilter:"blur(16px)",borderBottom:`1px solid ${C.line}`,padding:"14px 16px",position:"sticky",top:0,zIndex:100 }}>
@@ -2767,7 +2840,7 @@ export default function App() {
                 <button key={f.k} onClick={()=>setFilterType(f.k)} style={{ background:filterType===f.k?C.cardHi:"transparent",border:"none",color:filterType===f.k?C.text:C.faint,padding:"4px 11px",borderRadius:16,fontSize:10.5,fontWeight:600,whiteSpace:"nowrap",flexShrink:0,cursor:"pointer" }}>{f.l}</button>
               ))}
               <div style={{ width:1,background:C.line,flexShrink:0,margin:"2px 2px" }}/>
-              {[{k:"all",l:"Semua fase"},{k:"pending_md",l:`Antrian ${pc.pending_md}`},{k:"done_md",l:`Sudah MD ${pc.done_md}`},{k:"sold_out",l:`Habis ${pc.sold_out}`},{k:"pull",l:`Tarik ${pc.pull}`},{k:"return",l:`Retur ${pc.return}`},{k:"expired",l:`Expired ${pc.expired}`}].map(f=>(
+              {[{k:"all",l:"Semua fase"},{k:"pending_md",l:`Antrian ${pc.pending_md}`},{k:"done_md",l:`Sudah MD ${pc.done_md}`},{k:"sold_out",l:`Habis ${pc.sold_out}`},{k:"pull",l:`Tarik ${pc.pull}`},{k:"expired",l:`Expired ${pc.expired}`}].map(f=>(
                 <button key={f.k} onClick={()=>setPhaseF(f.k)} style={{ background:phaseF===f.k?C.cardHi:"transparent",border:"none",color:phaseF===f.k?C.text:C.faint,padding:"4px 11px",borderRadius:16,fontSize:10.5,fontWeight:600,whiteSpace:"nowrap",flexShrink:0,cursor:"pointer" }}>{f.l}</button>
               ))}
             </div>
