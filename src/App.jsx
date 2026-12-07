@@ -136,8 +136,10 @@ function saveCheckSchedule(sched) {
   try { localStorage.setItem(CHECK_SCHEDULE_KEY, JSON.stringify(sched)); } catch {}
 }
 
+// Tanggal lokal (bukan UTC) supaya jam 00.00–07.00 WIB tidak terbaca sebagai kemarin
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 function todayKey() {
-  return new Date().toISOString().slice(0,10); // YYYY-MM-DD
+  return ymd(new Date()); // YYYY-MM-DD
 }
 function todayDayCode() {
   return DAY_KEYS[new Date().getDay()];
@@ -150,6 +152,32 @@ function loadCheckLog() {
 }
 function saveCheckLog(log) {
   try { localStorage.setItem(CHECK_LOG_KEY, JSON.stringify(log)); } catch {}
+}
+
+// Jadwal bulanan otomatis: { month:"2026-12", cycles:2, dates:[...], plan:{ "2026-12-08":["A1","A2"] } }
+const CHECK_PLAN_KEY = "expt_check_plan";
+function loadCheckPlan() {
+  try { const p = JSON.parse(localStorage.getItem(CHECK_PLAN_KEY)); return p && p.plan ? p : null; } catch { return null; }
+}
+function saveCheckPlan(p) {
+  try { if (p) localStorage.setItem(CHECK_PLAN_KEY, JSON.stringify(p)); else localStorage.removeItem(CHECK_PLAN_KEY); } catch {}
+}
+// Sebar semua sub-bagian ke hari masuk: urut rak fisik (A→D) supaya satu hari = rak yang berdekatan.
+// cycles>1: putaran berikutnya digeser (N/cycles hari) supaya rak yang sama tidak dicek di hari berdekatan.
+function buildCheckPlan(dates, cycles, sectionsByG) {
+  const sec = Object.keys(sectionsByG).flatMap(g=>sectionsByG[g]);
+  const N = dates.length, S = sec.length;
+  const plan = {}; dates.forEach(d=>{ plan[d] = []; });
+  if (!N || !S) return plan;
+  for (let k=0; k<cycles; k++) {
+    const shift = Math.floor(k*N/cycles);
+    sec.forEach((name,i)=>{
+      const day = plan[dates[(Math.floor(i*N/S) + shift) % N]];
+      if (!day.includes(name)) day.push(name);
+    });
+  }
+  dates.forEach(d=>{ plan[d].sort((a,b)=>sec.indexOf(a)-sec.indexOf(b)); });
+  return plan;
 }
 
 // ─── Utils ────────────────────────────────────────────────────────────────────
@@ -1923,10 +1951,46 @@ function JadwalCekView() {
   const [selGondola, setSelGondola] = useState("A");
   const [sectionsVersion, setSectionsVersion] = useState(0); // trigger re-render saat SECTIONS berubah
   const [newSectionName, setNewSectionName] = useState("");
+  const [plan, setPlan]         = useState(loadCheckPlan);
+  const [showGen, setShowGen]   = useState(false);
+  const [sel, setSel]           = useState([]);
+  const [cycles, setCycles]     = useState(2);
+  const [showAllPlan, setShowAllPlan] = useState(false);
 
   const today = todayKey();
   const todayDay = todayDayCode();
   const todayLog = checkLog[today] || {};
+
+  // ── Jadwal bulanan ──
+  const planActive = !!(plan && plan.month===today.slice(0,7));
+  const planToday  = planActive ? (plan.plan[today] || []) : null;
+  const isSchedToday = section => planActive ? planToday.includes(section) : (schedule[section]||[]).includes(todayDay);
+  const remDates = useMemo(()=>{
+    const out = []; const t = new Date(); t.setHours(0,0,0,0);
+    for (const d = new Date(t); d.getMonth()===t.getMonth(); d.setDate(d.getDate()+1)) out.push(ymd(d));
+    return out;
+  },[today]);
+  const totalSecs = Object.values(SECTIONS).reduce((a,x)=>a+x.length,0);
+  const secG = (()=>{ const m={}; Object.entries(SECTIONS).forEach(([g,ss])=>ss.forEach(x=>{ m[x]=g; })); return m; })();
+  const spreadTo = n => {
+    const R = remDates.length; n = Math.max(1, Math.min(R, n));
+    setSel(Array.from({length:n},(_,i)=>remDates[Math.floor((i+0.5)*R/n)]));
+  };
+  const openGen = () => {
+    const base = planActive ? plan.dates.filter(d=>remDates.includes(d)) : remDates.filter(d=>new Date(d+"T00:00:00").getDay()!==0);
+    setSel(base.length ? base : remDates);
+    if (planActive) setCycles(plan.cycles || 2);
+    setShowGen(true);
+  };
+  const toggleDate = d => setSel(p=>p.includes(d) ? p.filter(x=>x!==d) : [...p,d].sort());
+  const makePlan = () => {
+    if (!sel.length) return;
+    const dates = [...sel].sort();
+    setPlan({ month:dates[0].slice(0,7), cycles, dates, plan:buildCheckPlan(dates, cycles, SECTIONS), createdAt:new Date().toISOString() });
+    setShowGen(false); setShowAllPlan(false);
+    if (navigator.vibrate) navigator.vibrate([40,30,40]);
+  };
+  const clearPlan = () => { if (confirm("Hapus jadwal bulanan? Jadwal mingguan biasa dipakai lagi.")) setPlan(null); };
 
   const addSection = () => {
     const name = newSectionName.trim().toUpperCase();
@@ -1948,11 +2012,12 @@ function JadwalCekView() {
   };
 
   useEffect(()=>saveCheckSchedule(schedule), [schedule]);
+  useEffect(()=>saveCheckPlan(plan), [plan]);
   useEffect(()=>saveCheckLog(checkLog), [checkLog]);
 
   // Bersihkan log lebih dari 14 hari biar tidak menumpuk
   useEffect(() => {
-    const cutoff = Date.now() - 14*86400000;
+    const cutoff = Date.now() - 45*86400000; // simpan 45 hari supaya progres bulanan terlihat
     setCheckLog(prev => {
       const cleaned = {};
       Object.entries(prev).forEach(([date, val]) => {
@@ -1980,7 +2045,7 @@ function JadwalCekView() {
   };
 
   // Sub-bagian yang dijadwalkan hari ini
-  const scheduledToday = ALL_SECTIONS_FLAT.filter(({section}) => (schedule[section]||[]).includes(todayDay));
+  const scheduledToday = Object.entries(SECTIONS).flatMap(([g,secs])=>secs.map(s=>({gondola:g, section:s}))).filter(({section}) => isSchedToday(section));
   const checkedCount = scheduledToday.filter(({section}) => todayLog[section]).length;
   const totalToday = scheduledToday.length;
   const pct = totalToday>0 ? Math.round((checkedCount/totalToday)*100) : 100;
@@ -2008,12 +2073,119 @@ function JadwalCekView() {
         </div>
         {totalToday===0 && (
           <div style={{ fontSize:11.5, color:C.faint, marginTop:10, textAlign:"center" }}>
-            Tidak ada sub-bagian dijadwalkan hari ini. Atur jadwal di bawah.
+            {planActive ? "Hari ini bukan hari masuk di jadwal bulanan." : "Tidak ada sub-bagian dijadwalkan hari ini. Atur jadwal di bawah."}
           </div>
         )}
         {totalToday>0 && pct===100 && (
           <div style={{ fontSize:12, color:C.green, marginTop:10, textAlign:"center", fontWeight:600 }}>
             Semua sub-bagian hari ini sudah dicek!
+          </div>
+        )}
+      </div>
+
+      {/* Jadwal bulanan otomatis */}
+      <div style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:16, padding:"14px 16px", marginBottom:14 }}>
+        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:10 }}>
+          <div>
+            <div style={{ fontSize:15, fontWeight:700, color:C.text }}>Jadwal Cek Bulan Ini</div>
+            <div style={{ fontSize:11, color:C.faint, marginTop:2 }}>
+              {planActive ? `${plan.dates.length} hari masuk · tiap rak dicek ${plan.cycles}×` : "Belum ada jadwal bulanan"}
+            </div>
+          </div>
+          <button onClick={showGen ? ()=>setShowGen(false) : openGen} style={{ background:showGen?"transparent":C.accent, border:showGen?`1px solid ${C.line}`:"none", color:showGen?C.sub:"#08090D", padding:"8px 14px", borderRadius:10, fontSize:12.5, fontWeight:700, cursor:"pointer", whiteSpace:"nowrap" }}>
+            {showGen ? "Tutup" : planActive ? "Buat ulang" : "Buat jadwal"}
+          </button>
+        </div>
+
+        {showGen && (
+          <div style={{ marginTop:14 }}>
+            <div style={{ fontSize:11.5, color:C.sub, lineHeight:1.5, marginBottom:10 }}>
+              Atur jumlah hari masuk, tanggalnya disebar rata. Tap tanggal untuk ubah manual (mis. hari libur).
+            </div>
+            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:12 }}>
+              <span style={{ fontSize:12.5, color:C.sub, fontWeight:600 }}>Hari masuk bulan ini</span>
+              <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+                <button onClick={()=>spreadTo(sel.length-1)} style={{ width:38, height:38, borderRadius:10, background:C.cardHi, border:`1px solid ${C.line}`, color:C.text, fontSize:18, fontWeight:700, cursor:"pointer" }}>−</button>
+                <span style={{ fontSize:22, fontWeight:800, color:C.text, minWidth:32, textAlign:"center", fontVariantNumeric:"tabular-nums" }}>{sel.length}</span>
+                <button onClick={()=>spreadTo(sel.length+1)} style={{ width:38, height:38, borderRadius:10, background:C.cardHi, border:`1px solid ${C.line}`, color:C.text, fontSize:18, fontWeight:700, cursor:"pointer" }}>+</button>
+              </div>
+            </div>
+
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(7,1fr)", gap:5, marginBottom:12 }}>
+              {DAY_KEYS.map(k=><div key={k} style={{ fontSize:9.5, color:C.faint, textAlign:"center", fontWeight:600 }}>{DAY_LABELS[k]}</div>)}
+              {Array.from({length:new Date(remDates[0]+"T00:00:00").getDay()}).map((_,i)=><div key={"b"+i}/>)}
+              {remDates.map(d=>{
+                const on = sel.includes(d);
+                return (
+                  <button key={d} onClick={()=>toggleDate(d)} style={{ background:on?C.accent:C.cardHi, border:`1px solid ${on?C.accent:C.line}`, color:on?"#08090D":C.sub, borderRadius:9, padding:"9px 0", fontSize:12.5, fontWeight:700, cursor:"pointer", fontVariantNumeric:"tabular-nums" }}>
+                    {Number(d.slice(8))}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div style={{ fontSize:12.5, color:C.sub, fontWeight:600, marginBottom:7 }}>Tiap rak dicek berapa kali bulan ini?</div>
+            <div style={{ display:"flex", gap:7, marginBottom:10 }}>
+              {[1,2,3].map(n=>(
+                <button key={n} onClick={()=>setCycles(n)} style={{ flex:1, background:cycles===n?C.accentDim:C.cardHi, border:`1.5px solid ${cycles===n?C.accentBorder:C.line}`, color:cycles===n?C.accent:C.sub, padding:"10px 0", borderRadius:10, fontSize:13, fontWeight:700, cursor:"pointer" }}>{n}×</button>
+              ))}
+            </div>
+            <div style={{ fontSize:11.5, color:C.faint, lineHeight:1.5, marginBottom:12 }}>
+              {totalSecs} sub-bagian × {cycles} = {totalSecs*cycles} pengecekan, sekitar <b style={{ color:C.text }}>{sel.length ? Math.ceil(totalSecs*cycles/sel.length) : 0} sub-bagian per hari</b>.
+              {cycles===1 && " Sekali sebulan cukup rawan — barang bisa terlewat."}
+              {cycles>=2 && " Rak yang sama dicek kira-kira tiap " + Math.max(1, Math.round(30/cycles)) + " hari."}
+            </div>
+            <button onClick={makePlan} disabled={!sel.length} style={{ width:"100%", background:C.accent, border:"none", color:"#08090D", padding:13, borderRadius:12, fontWeight:700, fontSize:14, cursor:"pointer", opacity:sel.length?1:.4 }}>
+              Buat Jadwal
+            </button>
+          </div>
+        )}
+
+        {!showGen && planActive && (()=>{
+          const planDates = [...plan.dates].sort();
+          const upcoming  = planDates.filter(d=>d>=today);
+          const shown     = showAllPlan ? planDates : upcoming.slice(0,7);
+          return (
+            <div style={{ marginTop:12, display:"flex", flexDirection:"column", gap:7 }}>
+              {shown.map(d=>{
+                const secs = plan.plan[d] || [];
+                const dt   = new Date(d+"T00:00:00");
+                const isToday = d===today;
+                const done = secs.filter(x=>checkLog[d] && checkLog[d][x]).length;
+                return (
+                  <div key={d} style={{ background:isToday?C.accentDim:C.cardHi, border:`1px solid ${isToday?C.accentBorder:C.line}`, borderRadius:12, padding:"10px 12px", opacity:d<today?.7:1 }}>
+                    <div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", marginBottom:7 }}>
+                      <span style={{ fontSize:12.5, fontWeight:700, color:isToday?C.accent:C.text }}>
+                        {isToday?"Hari ini · ":""}{DAY_LABELS[DAY_KEYS[dt.getDay()]]} {dt.getDate()} {dt.toLocaleDateString("id-ID",{month:"short"})}
+                      </span>
+                      <span style={{ fontSize:11, color:(secs.length>0&&done===secs.length)?C.green:C.faint, fontVariantNumeric:"tabular-nums" }}>
+                        {d<=today ? `${done}/${secs.length} dicek` : `${secs.length} rak`}
+                      </span>
+                    </div>
+                    <div style={{ display:"flex", gap:5, flexWrap:"wrap" }}>
+                      {secs.length===0 && <span style={{ fontSize:11, color:C.faint }}>—</span>}
+                      {secs.map(x=>{
+                        const gg = secG[x] ? GONDOLAS[secG[x]] : null;
+                        const ok = !!(checkLog[d] && checkLog[d][x]);
+                        return <span key={x} style={{ background:ok?C.greenDim:(gg?gg.dim:C.card), border:`1px solid ${ok?C.greenBorder:(gg?gg.border:C.line)}`, color:ok?C.green:(gg?gg.color:C.sub), borderRadius:7, padding:"3px 9px", fontSize:12, fontWeight:700 }}>{x}</span>;
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+              <div style={{ display:"flex", gap:8, marginTop:2 }}>
+                <button onClick={()=>setShowAllPlan(v=>!v)} style={{ flex:1, background:"transparent", border:`1px solid ${C.line}`, color:C.sub, padding:"9px", borderRadius:10, fontSize:12, fontWeight:600, cursor:"pointer" }}>
+                  {showAllPlan ? "Tampilkan 7 hari ke depan" : `Lihat semua (${planDates.length} hari)`}
+                </button>
+                <button onClick={clearPlan} style={{ background:"transparent", border:`1px solid ${C.roseBorder}`, color:C.rose, padding:"9px 14px", borderRadius:10, fontSize:12, fontWeight:600, cursor:"pointer" }}>Hapus</button>
+              </div>
+            </div>
+          );
+        })()}
+
+        {!showGen && !planActive && (
+          <div style={{ fontSize:11.5, color:C.faint, lineHeight:1.5, marginTop:10 }}>
+            Masukkan berapa hari kamu masuk bulan ini, aplikasi membagi semua sub-bagian per hari. Sampai dibuat, jadwal mingguan di bawah yang dipakai.
           </div>
         )}
       </div>
@@ -2032,7 +2204,7 @@ function JadwalCekView() {
       <div style={{ display:"flex", gap:6, marginBottom:12 }}>
         {Object.entries(GONDOLAS).map(([k,g])=>{
           const gSecs = SECTIONS[k];
-          const gScheduledToday = gSecs.filter(s=>(schedule[s]||[]).includes(todayDay));
+          const gScheduledToday = gSecs.filter(s=>isSchedToday(s));
           const gCheckedToday = gScheduledToday.filter(s=>todayLog[s]).length;
           return (
             <button key={k} onClick={()=>setSelGondola(k)} style={{ flex:1, background:selGondola===k?g.dim:C.card, border:`1.5px solid ${selGondola===k?g.border:C.line}`, borderRadius:11, padding:"9px 6px", cursor:"pointer" }}>
@@ -2083,7 +2255,7 @@ function JadwalCekView() {
       ) : (
       <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
         {SECTIONS[selGondola].map(section => {
-          const isScheduledToday = (schedule[section]||[]).includes(todayDay);
+          const isScheduledToday = isSchedToday(section);
           const isChecked = !!todayLog[section];
           const g = GONDOLAS[selGondola];
 
