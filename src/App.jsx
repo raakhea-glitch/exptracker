@@ -20,10 +20,11 @@ function loadSections() {
   try {
     const savedVersion = parseInt(localStorage.getItem(SECTIONS_VERSION_KEY)||"0");
     if (savedVersion < SECTIONS_VERSION) {
-      // Versi lama — pakai default baru, tapi jangan timpa kalau user sudah pernah custom manual
-      // (kita anggap belum custom kalau tidak ada key SECTIONS_KEY sama sekali sebelumnya, atau versinya 0)
       localStorage.setItem(SECTIONS_VERSION_KEY, String(SECTIONS_VERSION));
-      if (savedVersion === 0) {
+      // Jangan timpa sub-bagian custom yang sudah ada sejak sebelum versioning.
+      // Default hanya ditulis kalau user memang belum pernah menyimpan SECTIONS_KEY.
+      const existing = localStorage.getItem(SECTIONS_KEY);
+      if (!existing) {
         localStorage.setItem(SECTIONS_KEY, JSON.stringify(DEFAULT_SECTIONS));
         return { ...DEFAULT_SECTIONS };
       }
@@ -118,18 +119,23 @@ const persist = d  => { try { localStorage.setItem(SK, JSON.stringify(d)); } cat
 const CHECK_SCHEDULE_KEY = "expt_check_schedule"; // { "A1": ["mon","tue",...], ... }
 const CHECK_LOG_KEY      = "expt_check_log";      // { "2026-07-10": { "A1": true, ... } }
 
-const ALL_SECTIONS_FLAT = Object.entries(SECTIONS).flatMap(([g,secs])=>secs.map(s=>({gondola:g, section:s})));
 const DAY_KEYS = ["sun","mon","tue","wed","thu","fri","sat"];
 const DAY_LABELS = { sun:"Min", mon:"Sen", tue:"Sel", wed:"Rab", thu:"Kam", fri:"Jum", sat:"Sab" };
+// Fungsi (bukan konstanta) supaya selalu mengikuti SECTIONS terbaru saat sub-bagian ditambah/dihapus.
+const allSectionsFlat = () => Object.entries(SECTIONS).flatMap(([g,secs])=>secs.map(s=>({gondola:g, section:s})));
 
 function loadCheckSchedule() {
+  let saved = null;
   try {
     const raw = localStorage.getItem(CHECK_SCHEDULE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) saved = JSON.parse(raw);
   } catch {}
-  // Default: semua sub-bagian dicek setiap hari
+  // Default semua hari. Sub-bagian baru otomatis dijadwalkan (tidak "hilang"),
+  // dan entri sub-bagian yang sudah dihapus dibuang.
   const def = {};
-  ALL_SECTIONS_FLAT.forEach(({section}) => { def[section] = [...DAY_KEYS]; });
+  allSectionsFlat().forEach(({section}) => {
+    def[section] = saved && Array.isArray(saved[section]) ? saved[section] : [...DAY_KEYS];
+  });
   return def;
 }
 function saveCheckSchedule(sched) {
@@ -351,20 +357,23 @@ function BarcodeScanner({ onResult, onClose }) {
 
   const scanFrame = () => {
     if (!videoRef.current) return;
-    if ("BarcodeDetector" in window) {
-      const detector = new window.BarcodeDetector({ formats:["ean_13","ean_8","code_128","code_39","qr_code","upc_a","upc_e"] });
-      const detect = async () => {
-        if (!videoRef.current || videoRef.current.readyState !== 4) { requestAnimationFrame(detect); return; }
-        try {
-          const codes = await detector.detect(videoRef.current);
-          if (codes.length > 0) { if(navigator.vibrate) navigator.vibrate(80); stopCamera(); onResult(codes[0].rawValue); return; }
-        } catch(e) {}
-        requestAnimationFrame(detect);
-      };
-      videoRef.current.addEventListener("playing", detect);
-    } else {
+    if (!("BarcodeDetector" in window)) {
+      stopCamera();
       setError("Browser tidak mendukung scan otomatis. Ketik manual atau gunakan Chrome di Android.");
+      return;
     }
+    const detector = new window.BarcodeDetector({ formats:["ean_13","ean_8","code_128","code_39","qr_code","upc_a","upc_e"] });
+    const detect = async () => {
+      if (!videoRef.current) return; // komponen sudah ditutup → hentikan loop
+      if (videoRef.current.readyState !== 4) { requestAnimationFrame(detect); return; }
+      try {
+        const codes = await detector.detect(videoRef.current);
+        if (codes.length > 0) { if(navigator.vibrate) navigator.vibrate(80); stopCamera(); onResult(codes[0].rawValue); return; }
+      } catch(e) {}
+      requestAnimationFrame(detect);
+    };
+    // Langsung mulai loop: jangan tunggu event "playing" yang bisa saja sudah lewat.
+    detect();
   };
 
   return (
@@ -711,7 +720,7 @@ function QueueRow({ code, label, detail, count, tone, dim, border, onClick }) {
 
 function TodayBoard({ items, onNavigate }) {
   const stamp = new Date().toLocaleDateString("id-ID",{weekday:"short",day:"numeric",month:"short"}).replace(/\./g,"").toUpperCase();
-  const live = items.filter(i=>!i.pulled && !i.returned);
+  const live = items; // items sudah hanya berisi barang aktif (bukan arsip/pulled/returned)
   const expired = live.filter(i=>i.days < 0);
   const pull = live.filter(i=>i.phase === "pull");
   const md = live.filter(i=>i.phase === "pending_md");
@@ -1062,8 +1071,10 @@ function FormModal({ initial, onSave, onClose, allItems=[] }) {
     setIsListening(false);
   };
   const [forceAdd,   setForceAdd]   = useState(false);
+  const [formErr,    setFormErr]    = useState(null);
   const sap = useMemo(()=>loadSap(), []);
   const set = (k,v) => {
+    setFormErr(null);
     setF(p=>{
       const next = { ...p, [k]:v };
       // Barang baru: begitu barcode cocok dengan data SAP, nama & qty terisi otomatis
@@ -1099,7 +1110,10 @@ function FormModal({ initial, onSave, onClose, allItems=[] }) {
   const mdPrev = rawMdPrev;
 
   const submit = () => {
-    if (!f.barcode.trim()||!f.name.trim()||!f.expDate) return;
+    if (!f.barcode.trim()) { setFormErr("Barcode belum diisi."); return; }
+    if (!f.name.trim())    { setFormErr("Nama barang belum diisi."); return; }
+    if (!f.expDate)        { setFormErr("Tanggal exp belum diisi."); return; }
+    setFormErr(null);
     onSave({ ...f, canReturn:false, qty:parseInt(f.qty)||0, price:parseFloat(f.price)||0 });
   };
 
@@ -1256,6 +1270,12 @@ function FormModal({ initial, onSave, onClose, allItems=[] }) {
             )}
 
           </div>
+
+          {formErr && (
+            <div role="alert" style={{ background:C.roseDim, border:`1px solid ${C.roseBorder}`, borderRadius:2, padding:"9px 12px", marginTop:10, fontSize:12, color:C.rose, fontWeight:600 }}>
+              {formErr}
+            </div>
+          )}
 
           <div style={{ display:"grid",gridTemplateColumns:"1fr auto",gap:8,marginTop:6,position:"sticky",bottom:0,background:C.bgSoft,paddingTop:10 }}>
             <button onClick={submit} disabled={!!dupItem} style={{ background:dupItem?C.slateDim:C.accent,border:`1px solid ${dupItem?C.slateBorder:C.accent}`,color:dupItem?C.sub:C.onAccent,padding:13,borderRadius:2,fontWeight:700,fontSize:13.5,cursor:dupItem?"not-allowed":"pointer",opacity:dupItem?.7:1,fontFamily:FONT_UI }}>
@@ -1782,6 +1802,9 @@ async function sendTelegram(text) {
   }
 }
 
+// Pesan Telegram dikirim dengan parse_mode HTML → teks dari user wajib di-escape.
+const escHtml = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+
 function buildDailySummary(items) {
   const kritis  = items.filter(i=>i.urg.level>=3 && i.days>=0);
   const md      = items.filter(i=>i.phase==="pending_md");
@@ -1789,7 +1812,7 @@ function buildDailySummary(items) {
   const expired = items.filter(i=>i.days<0 && i.days>=-7);
 
   const fmtList = (arr, max=5) => arr.slice(0,max).map(i=>
-    `• ${i.name}${i.gondola?` (${i.section||i.gondola})`:""} — ${i.days<0?"expired":`${i.days}h`}`
+    `• ${escHtml(i.name)}${i.gondola?` (${escHtml(i.section||i.gondola)})`:""} — ${i.days<0?"expired":`${i.days}h`}`
   ).join("\n") + (arr.length>max?`\n...dan ${arr.length-max} lainnya`:"");
 
   if (kritis.length===0 && md.length===0 && pull.length===0) {
@@ -1938,6 +1961,8 @@ function JadwalCekView() {
     if (SECTIONS[selGondola].includes(name)) { alert("Sub-bagian ini sudah ada"); return; }
     SECTIONS = { ...SECTIONS, [selGondola]: [...SECTIONS[selGondola], name] };
     saveSections(SECTIONS);
+    // Sub-bagian baru langsung dijadwalkan semua hari (bisa diubah di mode "Atur Jadwal").
+    setSchedule(prev => ({ ...prev, [name]: prev[name] || [...DAY_KEYS] }));
     setNewSectionName("");
     setSectionsVersion(v=>v+1);
   };
@@ -1946,8 +1971,9 @@ function JadwalCekView() {
     if (!confirm(`Hapus sub-bagian "${section}"?\n\nBarang yang ada di sub-bagian ini tidak akan terhapus, hanya kehilangan label lokasi.`)) return;
     SECTIONS = { ...SECTIONS, [selGondola]: SECTIONS[selGondola].filter(s=>s!==section) };
     saveSections(SECTIONS);
-    // Bersihkan jadwal & log untuk section yang dihapus
+    // Bersihkan jadwal & rencana bulanan untuk section yang dihapus
     setSchedule(prev => { const next={...prev}; delete next[section]; return next; });
+    setPlan(prev => prev ? { ...prev, plan: Object.fromEntries(Object.entries(prev.plan).map(([d,secs])=>[d, secs.filter(s=>s!==section)])) } : prev);
     setSectionsVersion(v=>v+1);
   };
 
@@ -2684,7 +2710,9 @@ export default function App() {
 
   const allItems = useMemo(()=>raw.map(enrich),[raw]);
   const sapMap   = useMemo(()=>{ const m = new Map(); for (const g of sapGroups(sap, raw).groups) m.set(g.key, g); return m; },[sap, raw]);
-  const items    = useMemo(()=>allItems.filter(i=>!i.archived),[allItems]); // board & widget tidak menghitung barang arsip
+  // Board, widget, peta, dan analitik hanya menghitung barang yang masih ada di rak:
+  // bukan arsip, bukan yang sudah ditarik/diretur (mereka pindah ke Laporan/Arsip).
+  const items    = useMemo(()=>allItems.filter(i=>!i.archived && !i.pulled && !i.returned),[allItems]);
 
   // Sekali saat app dibuka: barang markdown yang sudah habis (qty 0) langsung diarsipkan
   useEffect(()=>{
@@ -2722,7 +2750,14 @@ export default function App() {
   }, [items]);
 
   const openAdd  = ()    => setFormData({...BLANK});
-  const openEdit = item  => setFormData({...item, price:item.price||"", qty:String(item.qty||1)});
+  // Edit hanya membawa field mentah yang bisa diubah form. Field turunan dari enrich()
+  // (days, md, urg, phase, orig, ...) tidak boleh ikut tersimpan ke localStorage.
+  const openEdit = item => setFormData({
+    id:item.id, barcode:item.barcode||"", name:item.name||"", expDate:item.expDate||"",
+    isImport:!!item.isImport, price:item.price||"", qty:String(item.qty??1),
+    gondola:item.gondola||null, section:item.section||null,
+    markedDown:!!item.markedDown, lastMdPct:item.lastMdPct??null,
+  });
   const close    = ()    => setFormData(null);
 
   const saveItem = data => {
@@ -2843,13 +2878,8 @@ export default function App() {
     if (filterS!==null) arr=arr.filter(i=>i.section===filterS);
     if (phaseF==="end")  arr=arr.filter(i=>i.phase==="pull" || i.phase==="expired");
     else if (phaseF!=="all") arr=arr.filter(i=>i.phase===phaseF);
-    // Auto arsip: expired lebih dari 7 hari yang lalu tidak tampil di board (kecuali tab arsip)
-    if (tab!=="arsip") arr=arr.filter(i=>!(i.days < -7));
-    // Auto arsip: barang sudah ditarik dari rak → langsung hilang dari board (pindah ke riwayat/laporan)
-    if (tab!=="arsip" && phaseF!=="pull") arr=arr.filter(i=>!i.pulled);
-    // Auto arsip: barang sudah diretur → langsung hilang dari board (pindah ke riwayat/laporan)
-    // (skip kalau user sengaja filter fase "return" — biar tetap bisa dicek manual)
-    if (tab!=="arsip" && phaseF!=="return") arr=arr.filter(i=>!i.returned);
+    // Barang yang sudah ditarik/diretur sudah dikeluarkan dari `items` (lihat definisinya di atas),
+    // dan expired lama tetap ditampilkan supaya hitungan "Hari Ini" = isi daftar.
     // Markdown habis (qty=0) → langsung diarsipkan lewat flag `archived` (lihat applyQty); barang arsip sudah dikeluarkan dari `items`
     if (tab==="today")   arr=arr.filter(i=>i.urg.level>=1);
     return [...arr].sort((a,b)=>{
