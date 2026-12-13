@@ -2,10 +2,10 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 
 // ─── Gondola config ────────────────────────────────────────────────────────
 const GONDOLAS = {
-  A: { label:"Gondola A", color:"#818CF8", dim:"rgba(129,140,248,.13)", border:"rgba(129,140,248,.32)" },
-  B: { label:"Gondola B", color:"#38BDF8", dim:"rgba(56,189,248,.13)",  border:"rgba(56,189,248,.32)"  },
-  C: { label:"Gondola C", color:"#34D399", dim:"rgba(52,211,153,.13)", border:"rgba(52,211,153,.32)"  },
-  D: { label:"Gondola D", color:"#FBBF24", dim:"rgba(251,191,36,.13)", border:"rgba(251,191,36,.32)"  },
+  A: { label:"Gondola A", color:"var(--g-a)", dim:"var(--g-a-dim)", border:"var(--g-a-border)" },
+  B: { label:"Gondola B", color:"var(--g-b)", dim:"var(--g-b-dim)", border:"var(--g-b-border)" },
+  C: { label:"Gondola C", color:"var(--g-c)", dim:"var(--g-c-dim)", border:"var(--g-c-border)" },
+  D: { label:"Gondola D", color:"var(--g-d)", dim:"var(--g-d-dim)", border:"var(--g-d-border)" },
 };
 const SECTIONS_KEY = "expt_sections";
 const DEFAULT_SECTIONS = {
@@ -185,32 +185,36 @@ const fmtRp = n => "Rp "+Number(n).toLocaleString("id-ID");
 const fmtD  = d => new Date(d).toLocaleDateString("id-ID",{day:"numeric",month:"short"});
 const todayStr = () => new Date().toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long"});
 
-// ─── Design tokens ───────────────────────────────────────────────────────────
+// ─── Design tokens — label rak / stockroom ledger ───────────────────────────
+const FONT_DISPLAY = `"Bricolage Grotesque","Gantari",system-ui,sans-serif`;
+const FONT_UI      = `"Gantari",system-ui,-apple-system,"Segoe UI",sans-serif`;
+const FONT_MONO    = `"JetBrains Mono",ui-monospace,"Consolas",monospace`;
+
 const DARK = {
-  bg:"#080B12", bgSoft:"#0B0F18", card:"#11161F", cardHi:"#141A25",
-  line:"rgba(255,255,255,.06)", lineHi:"rgba(255,255,255,.1)",
-  text:"#E7EAF0", sub:"#8993A8", faint:"#4A536A",
-  accent:"#818CF8", accentDim:"rgba(129,140,248,.14)", accentBorder:"rgba(129,140,248,.32)",
-  purple:"#C084FC", purpleDim:"rgba(192,132,252,.14)", purpleBorder:"rgba(192,132,252,.32)",
-  green:"#34D399",  greenDim:"rgba(52,211,153,.14)",   greenBorder:"rgba(52,211,153,.32)",
-  amber:"#FBBF24",  amberDim:"rgba(251,191,36,.14)",   amberBorder:"rgba(251,191,36,.32)",
-  orange:"#FB923C", orangeDim:"rgba(251,146,60,.14)",  orangeBorder:"rgba(251,146,60,.32)",
-  rose:"#FB7185",   roseDim:"rgba(251,113,133,.14)",   roseBorder:"rgba(251,113,133,.32)",
-  blue:"#60A5FA",   blueDim:"rgba(96,165,250,.14)",    blueBorder:"rgba(96,165,250,.32)",
-  slate:"#64748B",  slateDim:"rgba(100,116,139,.12)",  slateBorder:"rgba(100,116,139,.25)",
+  bg:"#151611", bgSoft:"#1B1D17", card:"#20221B", cardHi:"#292C24",
+  line:"rgba(244,240,228,.10)", lineHi:"rgba(244,240,228,.17)",
+  text:"#F1EEE3", sub:"#B0B1A2", faint:"#85877A", onAccent:"#151611",
+  accent:"#E36B4B", accentDim:"rgba(227,107,75,.14)", accentBorder:"rgba(227,107,75,.36)",
+  purple:"#8EB0C4", purpleDim:"rgba(142,176,196,.13)", purpleBorder:"rgba(142,176,196,.34)",
+  green:"#86C7A3",  greenDim:"rgba(134,199,163,.13)",  greenBorder:"rgba(134,199,163,.34)",
+  amber:"#E3B45A",  amberDim:"rgba(227,180,90,.14)",   amberBorder:"rgba(227,180,90,.36)",
+  orange:"#E08A57", orangeDim:"rgba(224,138,87,.14)",  orangeBorder:"rgba(224,138,87,.34)",
+  rose:"#F08C7E",   roseDim:"rgba(240,140,126,.14)",   roseBorder:"rgba(240,140,126,.36)",
+  blue:"#9ABACB",   blueDim:"rgba(154,186,203,.13)",   blueBorder:"rgba(154,186,203,.34)",
+  slate:"#A1A392",  slateDim:"rgba(161,163,146,.12)",  slateBorder:"rgba(161,163,146,.28)",
 };
 const LIGHT = {
-  bg:"#F1F5F9", bgSoft:"#E8EDF4", card:"#FFFFFF", cardHi:"#F8FAFC",
-  line:"rgba(0,0,0,.08)", lineHi:"rgba(0,0,0,.14)",
-  text:"#0F172A", sub:"#475569", faint:"#94A3B8",
-  accent:"#4F46E5", accentDim:"rgba(79,70,229,.1)", accentBorder:"rgba(79,70,229,.3)",
-  purple:"#7C3AED", purpleDim:"rgba(124,58,237,.1)", purpleBorder:"rgba(124,58,237,.3)",
-  green:"#059669",  greenDim:"rgba(5,150,105,.1)",   greenBorder:"rgba(5,150,105,.3)",
-  amber:"#D97706",  amberDim:"rgba(217,119,6,.1)",   amberBorder:"rgba(217,119,6,.3)",
-  orange:"#EA580C", orangeDim:"rgba(234,88,12,.1)",  orangeBorder:"rgba(234,88,12,.3)",
-  rose:"#E11D48",   roseDim:"rgba(225,29,72,.1)",    roseBorder:"rgba(225,29,72,.3)",
-  blue:"#2563EB",   blueDim:"rgba(37,99,235,.1)",    blueBorder:"rgba(37,99,235,.3)",
-  slate:"#64748B",  slateDim:"rgba(100,116,139,.1)", slateBorder:"rgba(100,116,139,.25)",
+  bg:"#E9E6D9", bgSoft:"#E1DDCE", card:"#F7F4E9", cardHi:"#EFEBDD",
+  line:"#D2CCBB", lineHi:"#BEB7A5",
+  text:"#1A1B16", sub:"#5D5E53", faint:"#6F7064", onAccent:"#F7F4E9",
+  accent:"#C23A1D", accentDim:"rgba(194,58,29,.10)", accentBorder:"rgba(194,58,29,.30)",
+  purple:"#36546B", purpleDim:"rgba(54,84,107,.10)", purpleBorder:"rgba(54,84,107,.30)",
+  green:"#2C6A4A",  greenDim:"rgba(44,106,74,.10)",   greenBorder:"rgba(44,106,74,.28)",
+  amber:"#946200",  amberDim:"rgba(148,98,0,.12)",    amberBorder:"rgba(148,98,0,.30)",
+  orange:"#A94E16", orangeDim:"rgba(169,78,22,.11)",  orangeBorder:"rgba(169,78,22,.30)",
+  rose:"#B3261E",   roseDim:"rgba(179,38,30,.10)",    roseBorder:"rgba(179,38,30,.30)",
+  blue:"#2E5A77",   blueDim:"rgba(46,90,119,.10)",    blueBorder:"rgba(46,90,119,.30)",
+  slate:"#6B6C60",  slateDim:"rgba(107,108,96,.10)",  slateBorder:"rgba(107,108,96,.28)",
 };
 
 // C is set at runtime based on theme (default dark)
@@ -250,9 +254,9 @@ const Ic = {
 function Pill({ ch, color, dim, bdr, solid }) {
   return (
     <span style={{
-      background: solid ? color : dim, color: solid ? "#08090D" : color,
+      background: solid ? color : dim, color: solid ? C.onAccent : color,
       border: solid ? "none" : `1px solid ${bdr}`,
-      borderRadius:20, padding:"3px 9px", fontSize:10.5, fontWeight:700,
+      borderRadius:2, padding:"3px 7px", fontSize:10, fontWeight:700,
       display:"inline-flex", alignItems:"center", gap:4, whiteSpace:"nowrap", flexShrink:0,
       letterSpacing:".1px",
     }}>{ch}</span>
@@ -263,16 +267,16 @@ function LocBadge({ gondola, section }) {
   if (!gondola) return null;
   const g = GONDOLAS[gondola];
   return (
-    <span style={{ background:g.dim,color:g.color,border:`1px solid ${g.border}`,borderRadius:7,padding:"3px 8px",fontSize:10.5,fontWeight:700,display:"inline-flex",alignItems:"center",gap:4,flexShrink:0 }}>
-      {Ic.pin}{section||gondola}
+    <span style={{ background:g.dim,color:g.color,border:`1px solid ${g.border}`,borderRadius:2,padding:"2px 6px",fontFamily:FONT_MONO,fontSize:9.5,fontWeight:600,display:"inline-flex",alignItems:"center",gap:4,flexShrink:0 }}>
+      {section||gondola}
     </span>
   );
 }
 
 function Toggle({ on, onChange, disabled, color=C.purple }) {
   return (
-    <div onClick={()=>!disabled&&onChange(!on)} style={{ width:40,height:23,borderRadius:12,position:"relative",cursor:disabled?"default":"pointer",background:on?color:"rgba(255,255,255,.1)",transition:"background .2s",opacity:disabled?.4:1,flexShrink:0 }}>
-      <div style={{ width:17,height:17,borderRadius:9,background:"#fff",position:"absolute",top:3,left:on?20:3,transition:"left .2s",boxShadow:"0 1px 3px rgba(0,0,0,.4)" }}/>
+    <div onClick={()=>!disabled&&onChange(!on)} style={{ width:38,height:22,borderRadius:2,position:"relative",cursor:disabled?"default":"pointer",background:on?color:C.cardHi,border:`1px solid ${on?color:C.lineHi}`,transition:"background .2s",opacity:disabled?.4:1,flexShrink:0 }}>
+      <div style={{ width:14,height:14,borderRadius:1,background:on?C.onAccent:C.sub,position:"absolute",top:3,left:on?19:3,transition:"left .18s" }}/>
     </div>
   );
 }
@@ -280,45 +284,39 @@ function Toggle({ on, onChange, disabled, color=C.purple }) {
 function QtyPicker({ qty, onChange, accent=C.accent }) {
   const q = parseInt(qty)||0;
   const btn = (label,fn) => (
-    <button onClick={fn} style={{ width:30,height:30,borderRadius:9,background:C.cardHi,border:`1px solid ${C.line}`,color:C.text,fontSize:16,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:400,lineHeight:1 }}>{label}</button>
+    <button onClick={fn} aria-label={label==="–"?"Kurangi qty":"Tambah qty"} style={{ width:28,height:28,borderRadius:2,background:C.cardHi,border:`1px solid ${C.lineHi}`,color:C.text,fontSize:15,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:500,lineHeight:1 }}>{label}</button>
   );
   return (
-    <div style={{ display:"flex",alignItems:"center",gap:7 }}>
+    <div style={{ display:"flex",alignItems:"center",gap:1 }}>
       {btn("–",()=>onChange(Math.max(0,q-1)))}
-      <div style={{ minWidth:28,textAlign:"center",fontSize:15,fontWeight:800,color:q===0?C.rose:C.text,fontVariantNumeric:"tabular-nums" }}>{q}</div>
+      <div style={{ minWidth:32,textAlign:"center",fontFamily:FONT_MONO,fontSize:12.5,fontWeight:600,color:q===0?C.rose:C.text,fontVariantNumeric:"tabular-nums" }}>{q}</div>
       {btn("+",()=>onChange(q+1))}
     </div>
   );
 }
 
-// ─── Signature element: Ring countdown ────────────────────────────────────────
-// A radial progress ring around the day-count, evoking a shelf-life gauge.
-// Ring fills based on urgency window (90 days = full circle of "life" remaining).
-function DayRing({ days, color, size=58 }) {
-  const r = (size - 6) / 2;
-  const circ = 2 * Math.PI * r;
-  const pct = days < 0 ? 0 : Math.min(1, Math.max(0, days / 90));
-  const offset = circ * (1 - pct);
-  const isExpired = days < 0;
-
+// ─── Signature element: label tanggal ─────────────────────────────────────────
+// A shelf-label date tab. The day count is the thing you read from the aisle.
+function ExpiryTab({ days, color, dim, border, size=56 }) {
+  const expired = days < 0;
+  const late = days < -1;
   return (
-    <div style={{ position:"relative", width:size, height:size, flexShrink:0 }}>
-      <svg width={size} height={size} style={{ transform:"rotate(-90deg)" }}>
-        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="rgba(255,255,255,.07)" strokeWidth="3.5"/>
-        {!isExpired && (
-          <circle
-            cx={size/2} cy={size/2} r={r} fill="none"
-            stroke={color} strokeWidth="3.5" strokeLinecap="round"
-            strokeDasharray={circ} strokeDashoffset={offset}
-            style={{ transition:"stroke-dashoffset .4s ease" }}
-          />
-        )}
-      </svg>
-      <div style={{ position:"absolute", inset:0, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center" }}>
-        <div style={{ fontSize: isExpired ? 11 : (days>99?15:19), fontWeight:800, color, lineHeight:1, fontVariantNumeric:"tabular-nums" }}>
-          {isExpired ? "Exp" : days}
-        </div>
-        {!isExpired && <div style={{ fontSize:8, color:C.faint, fontWeight:600, marginTop:1 }}>hari</div>}
+    <div style={{
+      width:size, minHeight:size, flexShrink:0, display:"flex", flexDirection:"column",
+      alignItems:"center", justifyContent:"center", background:dim,
+      border:`1px solid ${border}`, borderRadius:3, textAlign:"center",
+    }}>
+      <div style={{
+        fontFamily:FONT_MONO, fontSize:expired?11:(days>99?14:19), fontWeight:700,
+        color, lineHeight:1, letterSpacing:"-.06em", fontVariantNumeric:"tabular-nums",
+      }}>
+        {expired ? "EXP" : days>99 ? "99+" : `H-${days}`}
+      </div>
+      <div style={{
+        fontFamily:FONT_MONO, fontSize:7.5, color:C.sub, letterSpacing:".06em",
+        marginTop:4, textTransform:"uppercase",
+      }}>
+        {expired ? (late ? "lewat" : "hari ini") : "hari"}
       </div>
     </div>
   );
@@ -381,7 +379,7 @@ function BarcodeScanner({ onResult, onClose }) {
         {scanning && !error && (
           <div style={{ position:"absolute",inset:0,display:"flex",alignItems:"center",justifyContent:"center" }}>
             <div style={{ position:"absolute",inset:0,background:"rgba(0,0,0,.45)" }}/>
-            <div style={{ position:"relative",width:"74%",maxWidth:300,aspectRatio:"3/2",zIndex:10,boxShadow:"0 0 0 2000px rgba(0,0,0,.45)",borderRadius:14 }}>
+            <div style={{ position:"relative",width:"74%",maxWidth:300,aspectRatio:"3/2",zIndex:10,boxShadow:"0 0 0 2000px rgba(0,0,0,.45)",borderRadius:3 }}>
               {[0,1,2,3].map(i=>(
                 <div key={i} style={{ position:"absolute",width:22,height:22,
                   top:i<2?-2:undefined, bottom:i>=2?-2:undefined,
@@ -390,7 +388,7 @@ function BarcodeScanner({ onResult, onClose }) {
                   borderBottom:i>=2?`3px solid ${C.accent}`:undefined,
                   borderLeft:i%2===0?`3px solid ${C.accent}`:undefined,
                   borderRight:i%2===1?`3px solid ${C.accent}`:undefined,
-                  borderRadius:6,
+                  borderRadius:2,
                 }}/>
               ))}
               <div style={{ position:"absolute",left:0,right:0,height:2,background:C.accent,boxShadow:`0 0 10px ${C.accent}`,animation:"scanline 1.6s ease-in-out infinite" }}/>
@@ -401,7 +399,7 @@ function BarcodeScanner({ onResult, onClose }) {
           <div style={{ position:"absolute",inset:0,display:"flex",alignItems:"center",justifyContent:"center",flexDirection:"column",gap:14,padding:28,textAlign:"center" }}>
             <div style={{ width:48,height:48,borderRadius:24,background:C.roseDim,display:"flex",alignItems:"center",justifyContent:"center" }}>{Ic.alert}</div>
             <div style={{ color:C.rose,fontWeight:600,fontSize:13.5,lineHeight:1.5 }}>{error}</div>
-            <button onClick={()=>{stopCamera();onClose();}} style={{ background:C.accent,border:"none",color:"#08090D",padding:"10px 22px",borderRadius:10,fontWeight:700,cursor:"pointer",fontSize:13 }}>Ketik Manual</button>
+            <button onClick={()=>{stopCamera();onClose();}} style={{ background:C.accent,border:"none",color:C.onAccent,padding:"10px 22px",borderRadius:2,fontWeight:700,cursor:"pointer",fontSize:13 }}>Ketik Manual</button>
           </div>
         )}
       </div>
@@ -423,7 +421,7 @@ function GondolaPicker({ gondola, section, onChange }) {
       <div style={{ fontSize:10.5,color:C.sub,fontWeight:600,marginBottom:8,letterSpacing:".3px" }}>LOKASI GONDOLA</div>
       <div style={{ display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:6,marginBottom:8 }}>
         {Object.entries(GONDOLAS).map(([key,g])=>(
-          <div key={key} onClick={()=>onChange(key, SECTIONS[key][0])} style={{ padding:"9px 4px",borderRadius:10,border:`1.5px solid ${gondola===key?g.color:C.line}`,background:gondola===key?g.dim:"transparent",cursor:"pointer",textAlign:"center",transition:"all .15s" }}>
+          <div key={key} onClick={()=>onChange(key, SECTIONS[key][0])} style={{ padding:"9px 4px",borderRadius:2,border:`1.5px solid ${gondola===key?g.color:C.line}`,background:gondola===key?g.dim:"transparent",cursor:"pointer",textAlign:"center",transition:"all .15s" }}>
             <div style={{ fontSize:13,fontWeight:800,color:gondola===key?g.color:C.sub }}>{key}</div>
           </div>
         ))}
@@ -435,12 +433,12 @@ function GondolaPicker({ gondola, section, onChange }) {
             {SECTIONS[gondola].map(s=>{
               const g = GONDOLAS[gondola];
               return (
-                <div key={s} onClick={()=>onChange(gondola,s)} style={{ padding:"6px 13px",borderRadius:8,border:`1px solid ${section===s?g.color:C.line}`,background:section===s?g.dim:"transparent",cursor:"pointer",fontSize:12,fontWeight:600,color:section===s?g.color:C.sub }}>
+                <div key={s} onClick={()=>onChange(gondola,s)} style={{ padding:"6px 13px",borderRadius:2,border:`1px solid ${section===s?g.color:C.line}`,background:section===s?g.dim:"transparent",cursor:"pointer",fontSize:12,fontWeight:600,color:section===s?g.color:C.sub }}>
                   {s}
                 </div>
               );
             })}
-            <div onClick={()=>onChange(gondola,null)} style={{ padding:"6px 13px",borderRadius:8,border:`1px solid ${!section?C.lineHi:C.line}`,cursor:"pointer",fontSize:12,color:C.faint }}>
+            <div onClick={()=>onChange(gondola,null)} style={{ padding:"6px 13px",borderRadius:2,border:`1px solid ${!section?C.lineHi:C.line}`,cursor:"pointer",fontSize:12,color:C.faint }}>
               Semua {gondola}
             </div>
           </div>
@@ -526,20 +524,20 @@ function DenahUpload() {
   const unpinnedSections = allSections.filter(({section})=>!pins[section]);
 
   return (
-    <div style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:14, padding:"13px 14px", marginBottom:14 }}>
+    <div style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:3, padding:"13px 14px", marginBottom:14 }}>
       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:photo?10:0, flexWrap:"wrap", gap:6 }}>
         <div style={{ fontWeight:700, fontSize:12.5, color:C.sub }}>Denah Gondola</div>
         <div style={{ display:"flex", gap:6 }}>
           <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} style={{ display:"none" }}/>
-          <button onClick={()=>fileRef.current?.click()} style={{ background:C.accentDim, border:`1px solid ${C.accentBorder}`, color:C.accent, padding:"6px 12px", borderRadius:8, fontSize:11.5, fontWeight:600, cursor:"pointer" }}>
+          <button onClick={()=>fileRef.current?.click()} style={{ background:C.accentDim, border:`1px solid ${C.accentBorder}`, color:C.accent, padding:"6px 12px", borderRadius:2, fontSize:11.5, fontWeight:600, cursor:"pointer" }}>
             {photo ? "Ganti" : "+ Upload Foto"}
           </button>
           {photo && (
             <>
-              <button onClick={()=>{setPinMode(p=>!p); setPinTarget("");}} style={{ background:pinMode?C.amberDim:"transparent", border:`1px solid ${pinMode?C.amberBorder:C.line}`, color:pinMode?C.amber:C.faint, padding:"6px 12px", borderRadius:8, fontSize:11.5, fontWeight:600, cursor:"pointer" }}>
+              <button onClick={()=>{setPinMode(p=>!p); setPinTarget("");}} style={{ background:pinMode?C.amberDim:"transparent", border:`1px solid ${pinMode?C.amberBorder:C.line}`, color:pinMode?C.amber:C.faint, padding:"6px 12px", borderRadius:2, fontSize:11.5, fontWeight:600, cursor:"pointer" }}>
                 {pinMode ? "✓ Selesai Tandai" : "Tandai Posisi"}
               </button>
-              <button onClick={removePhoto} style={{ background:"transparent", border:`1px solid ${C.line}`, color:C.faint, padding:"6px 12px", borderRadius:8, fontSize:11.5, cursor:"pointer" }}>
+              <button onClick={removePhoto} style={{ background:"transparent", border:`1px solid ${C.line}`, color:C.faint, padding:"6px 12px", borderRadius:2, fontSize:11.5, cursor:"pointer" }}>
                 Hapus
               </button>
             </>
@@ -549,7 +547,7 @@ function DenahUpload() {
 
       {/* Mode pin: pilih target section dulu */}
       {photo && pinMode && (
-        <div style={{ background:C.amberDim, border:`1px solid ${C.amberBorder}`, borderRadius:10, padding:"10px 12px", marginBottom:10 }}>
+        <div style={{ background:C.amberDim, border:`1px solid ${C.amberBorder}`, borderRadius:2, padding:"10px 12px", marginBottom:10 }}>
           {pinTarget ? (
             <div style={{ fontSize:12, color:C.amber, fontWeight:600 }}>
               Tap posisi <b>{pinTarget}</b> di foto di bawah
@@ -561,7 +559,7 @@ function DenahUpload() {
                 {unpinnedSections.length===0 ? (
                   <span style={{ fontSize:11.5, color:C.faint }}>✓ Semua sub-bagian sudah ditandai posisinya</span>
                 ) : unpinnedSections.map(({gondola,section})=>(
-                  <button key={section} onClick={()=>setPinTarget(section)} style={{ background:GONDOLAS[gondola].dim, border:`1px solid ${GONDOLAS[gondola].border}`, color:GONDOLAS[gondola].color, padding:"5px 11px", borderRadius:7, fontSize:11, fontWeight:700, cursor:"pointer" }}>
+                  <button key={section} onClick={()=>setPinTarget(section)} style={{ background:GONDOLAS[gondola].dim, border:`1px solid ${GONDOLAS[gondola].border}`, color:GONDOLAS[gondola].color, padding:"5px 11px", borderRadius:2, fontSize:11, fontWeight:700, cursor:"pointer" }}>
                     {section}
                   </button>
                 ))}
@@ -572,7 +570,7 @@ function DenahUpload() {
       )}
 
       {photo && (
-        <div style={{ position:"relative", borderRadius:10, overflow:"hidden" }}>
+        <div style={{ position:"relative", borderRadius:2, overflow:"hidden" }}>
           <img
             ref={imgRef}
             src={photo}
@@ -591,11 +589,11 @@ function DenahUpload() {
                 onClick={(e)=>{ e.stopPropagation(); if(pinMode){removePin(section);} else {toggleCheckFromDenah(section);} }}
                 style={{
                   position:"absolute", left:`${pos.x}%`, top:`${pos.y}%`, transform:"translate(-50%,-50%)",
-                  width:26, height:26, borderRadius:7, cursor:"pointer",
+                  width:26, height:26, borderRadius:2, cursor:"pointer",
                   background: isChecked ? C.green : (g?.color||C.accent),
                   border:"2px solid rgba(255,255,255,.9)",
                   display:"flex", alignItems:"center", justifyContent:"center",
-                  fontSize:9.5, fontWeight:900, color:"#08090D",
+                  fontSize:9.5, fontWeight:900, color:C.onAccent,
                   boxShadow:"0 2px 8px rgba(0,0,0,.4)",
                   transition:"background .2s",
                 }}
@@ -622,7 +620,7 @@ function DenahUpload() {
 
       {showFull && !pinMode && (
         <div onClick={()=>setShowFull(false)} style={{ position:"fixed", inset:0, zIndex:600, background:"rgba(0,0,0,.9)", display:"flex", alignItems:"center", justifyContent:"center", padding:20 }}>
-          <img src={photo} style={{ maxWidth:"100%", maxHeight:"90vh", borderRadius:12 }} alt="Denah gondola full"/>
+          <img src={photo} style={{ maxWidth:"100%", maxHeight:"90vh", borderRadius:2 }} alt="Denah gondola full"/>
         </div>
       )}
     </div>
@@ -640,7 +638,7 @@ function GondolaMapView({ items, onFilter }) {
           const urgent = gItems.filter(i=>i.urg.level>=2);
           const sections = SECTIONS[gKey];
           return (
-            <div key={gKey} style={{ background:C.card,border:`1px solid ${C.line}`,borderRadius:14,overflow:"hidden" }}>
+            <div key={gKey} style={{ background:C.card,border:`1px solid ${C.line}`,borderRadius:3,overflow:"hidden" }}>
               <div style={{ padding:"10px 12px",display:"flex",alignItems:"center",justifyContent:"space-between",borderBottom:`1px solid ${C.line}` }}>
                 <span style={{ fontWeight:700,fontSize:12.5,color:g.color }}>{g.label}</span>
                 <div style={{ display:"flex",gap:5,alignItems:"center" }}>
@@ -660,7 +658,7 @@ function GondolaMapView({ items, onFilter }) {
                     </div>
                   );
                   return (
-                    <div key={sec} onClick={()=>onFilter(gKey,sec)} style={{ display:"flex",alignItems:"center",justifyContent:"space-between",padding:"6px 8px",borderRadius:8,background:hasKritis?C.roseDim:sUrgent.length?C.amberDim:"transparent",cursor:"pointer" }}>
+                    <div key={sec} onClick={()=>onFilter(gKey,sec)} style={{ display:"flex",alignItems:"center",justifyContent:"space-between",padding:"6px 8px",borderRadius:2,background:hasKritis?C.roseDim:sUrgent.length?C.amberDim:"transparent",cursor:"pointer" }}>
                       <span style={{ fontSize:11.5,fontWeight:700,color:hasKritis?C.rose:sUrgent.length?C.amber:g.color }}>{sec}</span>
                       <div style={{ display:"flex",alignItems:"center",gap:6 }}>
                         <span style={{ fontSize:10.5,color:C.faint }}>{sItems.length}</span>
@@ -679,159 +677,115 @@ function GondolaMapView({ items, onFilter }) {
 }
 
 
-// ─── Quick Widget — ringkasan di atas tab "Hari Ini" ──────────────────────────
-function QuickWidget({ items, onNavigate }) {
-  const now = new Date().toLocaleDateString("id-ID",{weekday:"short",day:"numeric",month:"short"});
-
-  // Statistik kritis
-  const kritis   = items.filter(i=>i.urg.level>=3 && i.days>=0);
-  const mdReady  = items.filter(i=>i.phase==="pending_md");
-  const pullReady= items.filter(i=>i.phase==="pull");
-  const mdDone   = items.filter(i=>i.phase==="done_md");
-
-  // Gondola paling urgent
-  const gondolaScore = Object.keys(GONDOLAS).map(k=>({
-    k,
-    g: GONDOLAS[k],
-    score: items.filter(i=>i.gondola===k&&i.urg.level>=2).length,
-    pull:  items.filter(i=>i.gondola===k&&i.phase==="pull").length,
-    md:    items.filter(i=>i.gondola===k&&i.phase==="pending_md").length,
-  })).filter(g=>g.score>0).sort((a,b)=>b.score-a.score);
-
-  const allSafe = kritis.length===0 && mdReady.length===0;
-
+// ─── Today board — one work order, three queues ──────────────────────────────
+function QueueRow({ code, label, detail, count, tone, dim, border, onClick }) {
+  const live = count > 0;
   return (
-    <div style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:18, overflow:"hidden", marginBottom:14, boxShadow:`0 4px 24px rgba(0,0,0,.12)` }}>
-      {/* Top bar — tanggal + status */}
-      <div style={{ padding:"13px 15px 10px", display:"flex", alignItems:"center", justifyContent:"space-between" }}>
-        <div>
-          <div style={{ fontSize:11, color:C.faint, fontWeight:600, letterSpacing:".3px" }}>{now.toUpperCase()}</div>
-          <div style={{ fontSize:16, fontWeight:800, color:C.text, marginTop:2 }}>
-            {allSafe ? "Semua gondola aman" : "Perlu tindakan hari ini"}
-          </div>
-        </div>
-        {!allSafe && (
-          <div style={{ textAlign:"center", background:C.roseDim, border:`1px solid ${C.roseBorder}`, borderRadius:12, padding:"6px 12px" }}>
-            <div style={{ fontSize:22, fontWeight:900, color:C.rose, lineHeight:1, fontVariantNumeric:"tabular-nums" }}>
-              {kritis.length + mdReady.length}
-            </div>
-            <div style={{ fontSize:9, color:C.rose, fontWeight:600, marginTop:2 }}>BUTUH AKSI</div>
-          </div>
-        )}
-      </div>
-
-      {/* Stats row */}
-      {(!allSafe || mdDone.length>0) && (
-        <div style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:1, background:C.line, margin:"0 0 0 0" }}>
-          {[
-            { l:"Kritis",  v:kritis.length,    c:C.rose,   bg:C.roseDim,   phase:"all",        urg:4 },
-            { l:"Tarik",   v:pullReady.length, c:C.orange, bg:C.orangeDim, phase:"pull",       urg:null },
-            { l:"Markdown",v:mdReady.length,   c:C.amber,  bg:C.amberDim,  phase:"pending_md", urg:null },
-            { l:"Sudah MD",v:mdDone.length,    c:C.green,  bg:C.greenDim,  phase:"done_md",    urg:null },
-          ].map(s=>(
-            <div key={s.l}
-              onClick={()=>s.v>0 && onNavigate(s.phase, s.urg)}
-              style={{ background:C.card, padding:"10px 8px", textAlign:"center", cursor:s.v>0?"pointer":"default", transition:"opacity .15s", position:"relative" }}>
-              <div style={{ fontSize:20, fontWeight:900, color:s.v>0?s.c:C.faint, fontVariantNumeric:"tabular-nums" }}>{s.v}</div>
-              <div style={{ fontSize:9.5, color:s.v>0?s.c:C.faint, fontWeight:600, marginTop:2 }}>{s.l}</div>
-              {s.v>0 && <div style={{ fontSize:8, color:s.c, opacity:.6, marginTop:1 }}>tap →</div>}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Gondola urgency bar */}
-      {gondolaScore.length > 0 && (
-        <div style={{ padding:"10px 15px 13px" }}>
-          <div style={{ fontSize:10, color:C.faint, fontWeight:600, marginBottom:8, letterSpacing:".2px" }}>GONDOLA BUTUH PERHATIAN</div>
-          <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-            {gondolaScore.map(({k,g,score,pull,md})=>{
-              const maxScore = gondolaScore[0].score;
-              return (
-                <div key={k}
-                  onClick={()=>onNavigate("gondola_"+k)}
-                  style={{ display:"flex", alignItems:"center", gap:10, cursor:"pointer", padding:"3px 0" }}>
-                  {/* Label */}
-                  <div style={{ width:24, height:24, borderRadius:7, background:g.dim, border:`1px solid ${g.border}`, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
-                    <span style={{ fontSize:11, fontWeight:800, color:g.color }}>{k}</span>
-                  </div>
-                  {/* Progress bar */}
-                  <div style={{ flex:1, height:6, background:C.cardHi, borderRadius:3, overflow:"hidden" }}>
-                    <div style={{ height:"100%", width:`${(score/maxScore)*100}%`, background:g.color, borderRadius:3, transition:"width .4s" }}/>
-                  </div>
-                  {/* Detail chips */}
-                  <div style={{ display:"flex", gap:5, flexShrink:0, alignItems:"center" }}>
-                    {pull>0 && (
-                      <span style={{ background:C.roseDim, color:C.rose, borderRadius:6, padding:"2px 7px", fontSize:10, fontWeight:700, display:"inline-flex", alignItems:"center", gap:3 }}>
-                        {Ic.alert}{pull}
-                      </span>
-                    )}
-                    {md>0 && (
-                      <span style={{ background:C.amberDim, color:C.amber, borderRadius:6, padding:"2px 7px", fontSize:10, fontWeight:700, display:"inline-flex", alignItems:"center", gap:3 }}>
-                        {Ic.tag}{md}
-                      </span>
-                    )}
-                    <span style={{ fontSize:9, color:C.faint, opacity:.6 }}>→</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Safe state illustration */}
-      {allSafe && (
-        <div style={{ padding:"6px 15px 16px", display:"flex", alignItems:"center", gap:12 }}>
-          <div style={{ display:"flex", gap:6 }}>
-            {Object.entries(GONDOLAS).map(([k,g])=>(
-              <div key={k} style={{ width:32, height:32, borderRadius:9, background:g.dim, border:`1px solid ${g.border}`, display:"flex", alignItems:"center", justifyContent:"center" }}>
-                <span style={{ fontSize:12, fontWeight:800, color:g.color }}>{k}</span>
-              </div>
-            ))}
-          </div>
-          <div style={{ fontSize:11.5, color:C.faint }}>Semua gondola tidak ada yang kritis</div>
-        </div>
-      )}
-    </div>
+    <button
+      type="button"
+      onClick={live ? onClick : undefined}
+      disabled={!live}
+      style={{
+        width:"100%", display:"grid", gridTemplateColumns:"32px 1fr auto", alignItems:"center",
+        gap:10, padding:"11px 15px", background:"transparent", border:"none",
+        borderTop:`1px dashed ${C.line}`, color:C.text, textAlign:"left",
+        cursor:live?"pointer":"default", opacity:live?1:.48, minHeight:58,
+      }}
+    >
+      <span style={{
+        width:28, height:28, display:"inline-flex", alignItems:"center", justifyContent:"center",
+        fontFamily:FONT_MONO, fontSize:11, fontWeight:700, color:tone,
+        background:dim, border:`1px solid ${border}`, borderRadius:2,
+      }}>{code}</span>
+      <span style={{ minWidth:0 }}>
+        <span style={{ display:"block", fontFamily:FONT_UI, fontSize:12.5, fontWeight:700, lineHeight:1.25 }}>{label}</span>
+        <span style={{ display:"block", fontFamily:FONT_UI, fontSize:10.5, color:C.sub, lineHeight:1.35, marginTop:2 }}>{detail}</span>
+      </span>
+      <span style={{ display:"flex", alignItems:"center", gap:7 }}>
+        <span style={{ fontFamily:FONT_MONO, fontSize:19, fontWeight:700, color:live?tone:C.faint, fontVariantNumeric:"tabular-nums" }}>{count}</span>
+        {live && <span style={{ color:C.faint, display:"flex" }}>{Ic.chevR}</span>}
+      </span>
+    </button>
   );
 }
 
-// ─── Daily Hero ──────────────────────────────────────────────────────────────
-function DailyHero({ items }) {
-  const actions = [
-    items.filter(i=>i.urg.level>=3).length && { txt:`${items.filter(i=>i.urg.level>=3).length} barang kritis atau siap tarik`, col:C.rose, bg:C.roseDim },
-    items.filter(i=>i.phase==="pending_md").length && { txt:`${items.filter(i=>i.phase==="pending_md").length} barang perlu dimarkdown`, col:C.amber, bg:C.amberDim },
-    items.filter(i=>i.phase==="sold_out").length && { txt:`${items.filter(i=>i.phase==="sold_out").length} markdown habis terjual`, col:C.orange, bg:C.orangeDim },
-    items.filter(i=>i.days<0).length && { txt:`${items.filter(i=>i.days<0).length} barang sudah expired`, col:C.slate, bg:C.slateDim },
-  ].filter(Boolean);
-
-  if (!actions.length) return (
-    <div style={{ background:C.greenDim,border:`1px solid ${C.greenBorder}`,borderRadius:16,padding:"16px 18px",marginBottom:14,display:"flex",alignItems:"center",gap:14 }}>
-      <div style={{ width:40,height:40,borderRadius:20,background:"rgba(52,211,153,.18)",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,color:C.green }}>{Ic.check}</div>
-      <div>
-        <div style={{ fontWeight:700,fontSize:14,color:C.green }}>Semua gondola aman</div>
-        <div style={{ fontSize:11.5,color:C.sub,marginTop:1 }}>{todayStr()}</div>
-      </div>
-    </div>
-  );
+function TodayBoard({ items, onNavigate }) {
+  const stamp = new Date().toLocaleDateString("id-ID",{weekday:"short",day:"numeric",month:"short"}).replace(/\./g,"").toUpperCase();
+  const live = items.filter(i=>!i.pulled && !i.returned);
+  const expired = live.filter(i=>i.days < 0);
+  const pull = live.filter(i=>i.phase === "pull");
+  const md = live.filter(i=>i.phase === "pending_md");
+  const done = live.filter(i=>i.phase === "done_md" || i.phase === "sold_out");
+  const tarik = expired.length + pull.length;
+  const total = tarik + md.length;
+  const safe = total === 0;
+  const upgrade = md.filter(i=>i.needsUpgrade).length;
 
   return (
-    <div style={{ background:C.card,border:`1px solid ${C.roseBorder}`,borderRadius:16,padding:"14px 15px",marginBottom:14 }}>
-      <div style={{ display:"flex",alignItems:"center",gap:7,marginBottom:11 }}>
-        <span style={{ color:C.rose }}>{Ic.alert}</span>
-        <span style={{ fontWeight:700,fontSize:12.5,color:C.text }}>Perlu tindakan hari ini</span>
-        <span style={{ fontSize:10.5,color:C.faint,marginLeft:"auto" }}>{todayStr()}</span>
-      </div>
-      <div style={{ display:"flex",flexDirection:"column",gap:6 }}>
-        {actions.map((a,i)=>(
-          <div key={i} style={{ display:"flex",alignItems:"center",gap:9,background:a.bg,borderRadius:10,padding:"8px 11px" }}>
-            <div style={{ width:6,height:6,borderRadius:3,background:a.col,flexShrink:0 }}/>
-            <span style={{ fontSize:12.5,fontWeight:600,color:a.col }}>{a.txt}</span>
+    <section style={{
+      background:C.card, border:`1px solid ${C.line}`, borderRadius:4,
+      marginBottom:14, overflow:"hidden",
+    }}>
+      <div style={{ padding:"13px 15px 12px", display:"flex", alignItems:"flex-start", justifyContent:"space-between", gap:12 }}>
+        <div style={{ minWidth:0 }}>
+          <div style={{ fontFamily:FONT_MONO, fontSize:9.5, fontWeight:500, color:C.sub, letterSpacing:".08em" }}>
+            {stamp} <span style={{ color:C.faint }}>·</span> DAFTAR KERJA
           </div>
-        ))}
+          <h2 style={{
+            fontFamily:FONT_DISPLAY, fontSize:22, fontWeight:700, lineHeight:1.08,
+            letterSpacing:"-.035em", margin:"6px 0 0", color:C.text, textWrap:"balance",
+          }}>
+            {safe ? "Rak aman hari ini." : `${total} barang perlu tindakan.`}
+          </h2>
+          <p style={{ fontFamily:FONT_UI, fontSize:11.5, lineHeight:1.45, color:C.sub, margin:"5px 0 0", maxWidth:245 }}>
+            {safe ? "Tidak ada yang mendesak. Cek lagi besok sebelum toko buka." : "Mulai dari tanggal terdekat. Tap antrean untuk memfilter daftar."}
+          </p>
+        </div>
+        <div style={{
+          flexShrink:0, minWidth:54, padding:"7px 8px 6px", textAlign:"center",
+          background:safe?C.greenDim:C.accentDim,
+          border:`1px solid ${safe?C.greenBorder:C.accentBorder}`,
+          borderRadius:2,
+        }}>
+          <div style={{
+            fontFamily:FONT_DISPLAY, fontSize:26, fontWeight:700, lineHeight:.9,
+            color:safe?C.green:C.accent, fontVariantNumeric:"tabular-nums",
+          }}>{total}</div>
+          <div style={{
+            fontFamily:FONT_MONO, fontSize:7.5, fontWeight:700, letterSpacing:".1em",
+            color:safe?C.green:C.accent, marginTop:4,
+          }}>{safe ? "AMAN" : "AKSI"}</div>
+        </div>
       </div>
-    </div>
+
+      <QueueRow
+        code="T" label="Tarik atau retur"
+        detail={tarik ? `${expired.length} sudah lewat · ${pull.length} masuk H-7` : "Tidak ada barang yang harus keluar rak"}
+        count={tarik} tone={C.rose} dim={C.roseDim} border={C.roseBorder}
+        onClick={()=>onNavigate("end")}
+      />
+      <QueueRow
+        code="M" label="Update harga rak"
+        detail={md.length ? `${upgrade ? `${upgrade} diskon naik · ` : ""}tandai setelah label diganti` : "Semua harga rak sudah sesuai"}
+        count={md.length} tone={C.amber} dim={C.amberDim} border={C.amberBorder}
+        onClick={()=>onNavigate("pending_md")}
+      />
+      <QueueRow
+        code="✓" label="Sudah markdown"
+        detail={done.length ? "Tinggal tunggu H-7, lalu tarik" : "Belum ada barang yang selesai dimarkdown"}
+        count={done.length} tone={C.green} dim={C.greenDim} border={C.greenBorder}
+        onClick={()=>onNavigate("done_md")}
+      />
+
+      <div style={{
+        display:"flex", alignItems:"center", justifyContent:"space-between", gap:10,
+        padding:"8px 15px", background:C.bgSoft, borderTop:`1px solid ${C.line}`,
+        fontFamily:FONT_MONO, fontSize:9.5, color:C.sub,
+      }}>
+        <span>{live.length} barang aktif</span>
+        <span>{expired.length ? `${expired.length} lewat tanggal` : "tidak ada yang lewat"}</span>
+      </div>
+    </section>
   );
 }
 
@@ -859,17 +813,17 @@ function Analytics({ items }) {
 
   return (
     <div>
-      <div style={{ background:C.card,border:`1px solid ${C.line}`,borderRadius:16,padding:"16px 17px",marginBottom:12 }}>
-        <div style={{ fontWeight:700,fontSize:12.5,color:C.sub,marginBottom:13,display:"flex",alignItems:"center",gap:7 }}>{Ic.chart} Ringkasan Stok</div>
-        <div style={{ display:"flex",borderRadius:5,overflow:"hidden",height:6,marginBottom:11,gap:1.5 }}>
+      <div style={{ background:C.card,border:`1px solid ${C.line}`,borderRadius:3,padding:"15px 14px",marginBottom:10 }}>
+        <div style={{ fontFamily:FONT_DISPLAY,fontWeight:700,fontSize:16,letterSpacing:"-.025em",color:C.text,marginBottom:13,display:"flex",alignItems:"center",gap:7 }}>{Ic.chart} Ringkasan stok</div>
+        <div style={{ display:"flex",borderRadius:2,overflow:"hidden",height:6,marginBottom:11,gap:1.5 }}>
           {bars.map(b=>b.v>0&&<div key={b.l} style={{ flex:b.v,background:b.c,borderRadius:3 }}/>)}
         </div>
         <div style={{ display:"flex",gap:13,flexWrap:"wrap",marginBottom:15 }}>
           {bars.map(b=>(
             <div key={b.l} style={{ display:"flex",alignItems:"center",gap:5 }}>
               <div style={{ width:6,height:6,borderRadius:3,background:b.c }}/>
-              <span style={{ fontSize:10.5,color:C.faint }}>{b.l}</span>
-              <span style={{ fontSize:10.5,fontWeight:700,color:b.c }}>{b.v}</span>
+              <span style={{ fontFamily:FONT_UI,fontSize:10.5,color:C.sub }}>{b.l}</span>
+              <span style={{ fontFamily:FONT_MONO,fontSize:10,fontWeight:600,color:b.c }}>{b.v}</span>
             </div>
           ))}
         </div>
@@ -879,23 +833,23 @@ function Analytics({ items }) {
             { l:"Nilai stok",   v:fmtRp(totalVal),  c:C.blue },
             { l:"Potensi loss", v:fmtRp(mdLoss),    c:C.rose },
           ].map(m=>(
-            <div key={m.l} style={{ background:C.cardHi,borderRadius:11,padding:"10px 11px" }}>
-              <div style={{ fontSize:9.5,color:C.faint,marginBottom:4 }}>{m.l}</div>
-              <div style={{ fontSize:12.5,fontWeight:800,color:m.c,lineHeight:1.25 }}>{m.v}</div>
+            <div key={m.l} style={{ background:"transparent",border:`1px solid ${C.line}`,borderRadius:2,padding:"9px 9px" }}>
+              <div style={{ fontFamily:FONT_MONO,fontSize:8.5,color:C.sub,marginBottom:4,letterSpacing:".04em" }}>{m.l}</div>
+              <div style={{ fontFamily:FONT_MONO,fontSize:11.5,fontWeight:600,color:m.c,lineHeight:1.25 }}>{m.v}</div>
             </div>
           ))}
         </div>
       </div>
 
-      <div style={{ background:C.card,border:`1px solid ${C.line}`,borderRadius:16,padding:"16px 17px" }}>
-        <div style={{ fontWeight:700,fontSize:12.5,color:C.sub,marginBottom:13,display:"flex",alignItems:"center",gap:7 }}>{Ic.map} Per Gondola</div>
+      <div style={{ background:C.card,border:`1px solid ${C.line}`,borderRadius:3,padding:"15px 14px" }}>
+        <div style={{ fontFamily:FONT_DISPLAY,fontWeight:700,fontSize:16,letterSpacing:"-.025em",color:C.text,marginBottom:13,display:"flex",alignItems:"center",gap:7 }}>{Ic.map} Per gondola</div>
         <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:9 }}>
           {gBreak.map(({k,g,total,urgent})=>(
-            <div key={k} style={{ background:g.dim,border:`1px solid ${g.border}`,borderRadius:12,padding:"11px 13px" }}>
-              <div style={{ fontWeight:700,fontSize:12.5,color:g.color,marginBottom:7 }}>{g.label}</div>
-              <div style={{ fontSize:20,fontWeight:800,color:g.color,fontVariantNumeric:"tabular-nums" }}>{total}</div>
-              <div style={{ fontSize:10,color:C.faint }}>item</div>
-              {urgent>0 && <div style={{ fontSize:10.5,color:C.rose,fontWeight:700,marginTop:5 }}>{urgent} butuh perhatian</div>}
+            <div key={k} style={{ background:g.dim,border:`1px solid ${g.border}`,borderRadius:2,padding:"10px 11px" }}>
+              <div style={{ fontFamily:FONT_MONO,fontSize:9.5,fontWeight:600,color:g.color,marginBottom:7,letterSpacing:".05em" }}>{g.label.toUpperCase()}</div>
+              <div style={{ fontFamily:FONT_DISPLAY,fontSize:22,fontWeight:700,color:g.color,fontVariantNumeric:"tabular-nums",lineHeight:1 }}>{total}</div>
+              <div style={{ fontFamily:FONT_MONO,fontSize:8.5,color:C.sub,marginTop:3 }}>SKU</div>
+              {urgent>0 && <div style={{ fontFamily:FONT_UI,fontSize:10,color:C.rose,fontWeight:700,marginTop:6 }}>{urgent} butuh perhatian</div>}
             </div>
           ))}
         </div>
@@ -921,86 +875,91 @@ function ActionCard({ item, showAction, sapMap, onSyncSap, onArchive, onMd, onQt
   const g   = item.gondola ? GONDOLAS[item.gondola] : null;
   const hasDisc = item.md.pct > 0 && item.days >= 0;
 
-  // Satu sinyal per kartu: warna tepi = urgensi
-  // merah = lakukan sekarang · kuning = segera update harga · ungu = retur · abu = aman/sudah beres
+  // Satu sinyal per kartu: merah = keluar rak · kuning = update harga · biru = retur
   const tone = (item.phase==="pull" || item.phase==="expired") ? C.rose
     : item.phase==="return" ? C.purple
     : item.phase==="pending_md" ? C.amber
-    : C.slate;
-  const toneText = tone===C.slate ? C.sub : tone;
+    : item.phase==="sold_out" ? C.orange
+    : C.green;
+  const toneDim = tone===C.rose ? C.roseDim : tone===C.purple ? C.purpleDim : tone===C.amber ? C.amberDim : tone===C.orange ? C.orangeDim : C.greenDim;
+  const toneBorder = tone===C.rose ? C.roseBorder : tone===C.purple ? C.purpleBorder : tone===C.amber ? C.amberBorder : tone===C.orange ? C.orangeBorder : C.greenBorder;
   const action = {
-    pending_md: item.needsUpgrade ? `Diskon naik ke ${item.md.pct}% — update harga rak` : `Update harga rak −${item.md.pct}%`,
-    done_md:    "Sudah markdown — tunggu H-7",
+    pending_md: item.needsUpgrade ? `Diskon naik ke ${item.md.pct}%` : `Update harga −${item.md.pct}%`,
+    done_md:    "Sudah markdown",
     sold_out:   "Stok markdown habis",
-    pull:       "Tarik atau retur hari ini",
+    pull:       "Tarik atau retur",
     return:     "Kembalikan ke supplier",
-    expired:    "Sudah expired — tarik atau retur",
-  }[item.phase] || null;
+    expired:    "Sudah expired",
+  }[item.phase] || item.urg.tag;
 
   const isEnd = item.phase==="pull" || item.phase==="expired";
   const gr    = (sapMap && !item.pulled && !item.returned) ? sapMap.get(normBarcode(item.barcode)) : null;
   const sapD  = gr ? gr.sap - gr.app : 0;
   const multi = !!gr && gr.items.length > 1;
+  const toggle = () => setOpen(x=>!x);
 
   return (
-    <div style={{ position:"relative", background:C.card, border:`1px solid ${C.line}`, borderRadius:16, overflow:"hidden" }}>
-      <div style={{ position:"absolute", left:0, top:0, bottom:0, width:5, background:tone }}/>
-      <div style={{ padding:"11px 12px 8px 17px", display:"flex", gap:11, alignItems:"center" }}>
-        <div onClick={()=>setOpen(x=>!x)} style={{ cursor:"pointer" }}>
-          <DayRing size={46} days={item.days} color={tone===C.slate ? C.sub : tone}/>
-        </div>
+    <div style={{ background:C.card, border:`1px solid ${toneBorder}`, borderRadius:3, overflow:"hidden" }}>
+      <div style={{ padding:"12px 12px 8px", display:"flex", gap:11, alignItems:"flex-start" }}>
+        <button type="button" onClick={toggle} aria-label="Buka detail barang" style={{ padding:0, background:"none", border:"none", cursor:"pointer" }}>
+          <ExpiryTab days={item.days} color={tone} dim={toneDim} border={toneBorder} size={56}/>
+        </button>
 
-        <div style={{ flex:1, minWidth:0, cursor:"pointer" }} onClick={()=>setOpen(x=>!x)}>
-          {showAction && (
-            <div style={{ fontSize:11, fontWeight:700, color: action ? toneText : C.faint, marginBottom:2 }}>{action || item.urg.tag}</div>
-          )}
-          <div style={{ fontWeight:700, fontSize:14.5, color:C.text, lineHeight:1.3, marginBottom:3 }}>{item.name}</div>
-          <div style={{ fontSize:11, color:C.faint }}>
-            {g && <><span style={{ color:g.color, fontWeight:700 }}>{item.section||item.gondola}</span>{" · "}</>}
-            <span style={{ fontFamily:"ui-monospace,monospace" }}>{item.barcode}</span>
-            {" · "}<span style={{ color:C.sub, fontWeight:600 }}>exp {fmtExpShort(item.expDate)}</span>
+        <div style={{ flex:1, minWidth:0, cursor:"pointer" }} onClick={toggle}>
+          <div style={{
+            fontFamily:FONT_MONO, fontSize:9, fontWeight:600, letterSpacing:".07em",
+            color:tone, textTransform:"uppercase", marginBottom:3, whiteSpace:"nowrap",
+            overflow:"hidden", textOverflow:"ellipsis",
+          }}>{showAction ? action : item.urg.tag}</div>
+          <div style={{
+            fontFamily:FONT_DISPLAY, fontWeight:600, fontSize:16, color:C.text,
+            lineHeight:1.16, letterSpacing:"-.02em",
+          }}>{item.name}</div>
+          <div style={{ display:"flex", alignItems:"center", gap:6, marginTop:5, flexWrap:"wrap" }}>
+            {g && <span style={{ fontFamily:FONT_MONO, fontSize:9.5, fontWeight:700, color:g.color, background:g.dim, border:`1px solid ${g.border}`, borderRadius:2, padding:"2px 5px" }}>{item.section||item.gondola}</span>}
+            <span style={{ fontFamily:FONT_MONO, fontSize:9.5, color:C.sub }}>exp {fmtExpShort(item.expDate)}</span>
+            {item.qty===0 && <Pill ch="Habis" color={C.rose} dim={C.roseDim} bdr={C.roseBorder}/>}
           </div>
         </div>
 
-        <div style={{ color:C.faint, cursor:"pointer" }} onClick={()=>setOpen(x=>!x)}>
-          <div style={{ transform: open ? "rotate(90deg)" : "none", transition:"transform .15s" }}>{Ic.chevR}</div>
+        <div style={{ display:"flex", flexDirection:"column", alignItems:"flex-end", gap:4, flexShrink:0 }}>
+          {item.orig>0 && (
+            <div style={{ fontFamily:FONT_MONO, fontSize:12.5, textAlign:"right", lineHeight:1.2 }}>
+              {hasDisc
+                ? <><span style={{ display:"block", color:C.faint, textDecoration:"line-through", fontSize:9.5 }}>{fmtRp(item.orig)}</span><span style={{ color:C.text, fontWeight:700 }}>{fmtRp(item.disc)}</span></>
+                : <span style={{ color:C.sub }}>{fmtRp(item.orig)}</span>
+              }
+            </div>
+          )}
+          <button type="button" onClick={toggle} aria-expanded={open} style={{ background:"none", border:"none", padding:2, color:C.faint, cursor:"pointer", display:"flex" }}>
+            <span style={{ transform: open ? "rotate(90deg)" : "none", transition:"transform .15s" }}>{Ic.chevR}</span>
+          </button>
         </div>
       </div>
 
-      {/* Qty · SAP · harga dalam satu baris */}
-      <div style={{ padding:"0 12px 11px 17px", display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
-        <div style={{ display:"flex", alignItems:"center", gap:6, background:C.cardHi, borderRadius:10, padding:"4px 8px" }}>
-          <QtyPicker qty={item.qty} onChange={v=>onQty(item.id,v)}/>
-        </div>
+      {/* Qty · SAP dalam satu baris */}
+      <div style={{ padding:"0 12px 10px 67px", display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+        <QtyPicker qty={item.qty} onChange={v=>onQty(item.id,v)}/>
         {gr && sapD===0 && (
-          <span style={{ fontSize:11, fontWeight:700, color:C.green, whiteSpace:"nowrap" }}>SAP ✓{multi ? ` · ${gr.items.length} exp` : ""}</span>
+          <span style={{ fontFamily:FONT_MONO, fontSize:9.5, fontWeight:600, color:C.green, whiteSpace:"nowrap" }}>SAP OK{multi ? ` · ${gr.items.length} exp` : ""}</span>
         )}
         {gr && sapD!==0 && (
           <>
             <Pill ch={`SAP ${gr.sap} · selisih ${sapD>0?"+":"−"}${Math.abs(sapD)}${multi ? ` · ${gr.items.length} exp` : ""}`} color={C.amber} dim={C.amberDim} bdr={C.amberBorder}/>
-            <button onClick={()=>{ onSyncSap(gr.alloc); if(navigator.vibrate) navigator.vibrate(30); }} style={{ background:"transparent", border:`1px solid ${C.amberBorder}`, color:C.amber, borderRadius:8, padding:"5px 10px", fontSize:11.5, fontWeight:700, cursor:"pointer", minHeight:30 }}>
+            <button onClick={()=>{ onSyncSap(gr.alloc); if(navigator.vibrate) navigator.vibrate(30); }} style={{ background:"transparent", border:`1px solid ${C.amberBorder}`, color:C.amber, borderRadius:2, padding:"4px 8px", fontSize:10.5, fontWeight:700, cursor:"pointer", minHeight:28 }}>
               {multi ? "samakan" : "samakan qty"}
             </button>
           </>
-        )}
-        {item.qty===0 && <Pill ch="Habis" color={C.rose} dim={C.roseDim} bdr={C.roseBorder}/>}
-        {item.orig>0 && (
-          <div style={{ marginLeft:"auto", fontSize:13, fontVariantNumeric:"tabular-nums", textAlign:"right" }}>
-            {hasDisc
-              ? <><span style={{ color:C.faint, textDecoration:"line-through", fontSize:10.5 }}>{fmtRp(item.orig)}</span>{" "}<span style={{ color:C.text, fontWeight:800 }}>{fmtRp(item.disc)}</span></>
-              : <span style={{ color:C.sub }}>{fmtRp(item.orig)}</span>
-            }
-          </div>
         )}
       </div>
 
       {/* Tarik / Retur langsung di kartu */}
       {isEnd && (
-        <div style={{ padding:"0 12px 12px 17px", display:"grid", gridTemplateColumns:"1fr 1fr", gap:7 }}>
-          <button onClick={()=>onPull(item.id, item.name)} style={{ background:C.rose, border:"none", color:"#08090D", padding:"10px", borderRadius:11, fontSize:13, fontWeight:700, cursor:"pointer", minHeight:42 }}>
+        <div style={{ padding:"0 12px 12px", display:"grid", gridTemplateColumns:"1fr 1fr", gap:7 }}>
+          <button onClick={()=>onPull(item.id, item.name)} style={{ background:C.accent, border:"1px solid "+C.accent, color:C.onAccent, padding:"10px", borderRadius:2, fontSize:12.5, fontWeight:700, cursor:"pointer", minHeight:44 }}>
             Sudah ditarik
           </button>
-          <button onClick={()=>onRet(item.id, item.name)} style={{ background:"transparent", border:`1px solid ${C.purpleBorder}`, color:C.purple, padding:"10px", borderRadius:11, fontSize:13, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6, minHeight:42 }}>
+          <button onClick={()=>onRet(item.id, item.name)} style={{ background:"transparent", border:`1px solid ${C.purpleBorder}`, color:C.purple, padding:"10px", borderRadius:2, fontSize:12.5, fontWeight:700, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6, minHeight:44 }}>
             {Ic.ret} Sudah diretur
           </button>
         </div>
@@ -1008,64 +967,61 @@ function ActionCard({ item, showAction, sapMap, onSyncSap, onArchive, onMd, onQt
 
       {/* Expanded actions */}
       {open && (
-        <div style={{ padding:"13px 14px 13px 19px", borderTop:`1px solid ${C.line}`, background:C.bgSoft, display:"flex", flexDirection:"column", gap:8 }}>
-          {/* Info lengkap — tidak perlu masuk Edit untuk melihatnya */}
-          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"8px 12px" }}>
+        <div style={{ padding:"13px 12px 13px", borderTop:`1px dashed ${C.line}`, background:C.bgSoft, display:"flex", flexDirection:"column", gap:8 }}>
+          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"10px 12px" }}>
             {[
               ["Exp", new Date(item.expDate+"T00:00:00").toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"})],
               ["Harga normal", item.orig>0 ? fmtRp(item.orig) : "belum diisi"],
               ["Harga diskon", hasDisc ? `${fmtRp(item.disc)} (−${item.md.pct}%)` : "—"],
+              ["Barcode", item.barcode || "—"],
               ["Diinput", item.addedAt ? new Date(item.addedAt).toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"2-digit"}) : "—"],
             ].map(([k,v])=>(
               <div key={k}>
-                <div style={{ fontSize:10, color:C.faint, fontWeight:600 }}>{k}</div>
-                <div style={{ fontSize:12.5, color:C.text, fontWeight:600, fontVariantNumeric:"tabular-nums" }}>{v}</div>
+                <div style={{ fontFamily:FONT_MONO, fontSize:8.5, color:C.faint, fontWeight:500, letterSpacing:".06em", textTransform:"uppercase" }}>{k}</div>
+                <div style={{ fontFamily:FONT_UI, fontSize:12, color:C.text, fontWeight:600, fontVariantNumeric:"tabular-nums", marginTop:2 }}>{v}</div>
               </div>
             ))}
           </div>
-          {item.notes && <div style={{ fontSize:12, color:C.sub, background:C.cardHi, borderRadius:9, padding:"8px 10px", lineHeight:1.5 }}>{item.notes}</div>}
-          {/* Detail (chip) hanya tampil saat kartu dibuka */}
+          {item.notes && <div style={{ fontFamily:FONT_UI, fontSize:11.5, color:C.sub, background:C.cardHi, borderRadius:2, padding:"8px 10px", lineHeight:1.5 }}>{item.notes}</div>}
           <div style={{ display:"flex", gap:5, flexWrap:"wrap" }}>
             <Pill ch={urg.tag} color={urg.color} dim={`${urg.color}20`} bdr={`${urg.color}40`}/>
             {item.gondola && <LocBadge gondola={item.gondola} section={item.section}/>}
             {mdc && <Pill ch={<>{Ic.tag}−{item.md.pct}%</>} color={mdc.t} dim={mdc.d} bdr={mdc.b}/>}
           </div>
           {item.phase==="pending_md" && (
-            <button onClick={()=>onMd(item.id, item.md.pct)} style={{ width:"100%", background:C.accent, border:"none", color:"#08090D", padding:"11px", borderRadius:11, fontSize:13, fontWeight:700, display:"flex", alignItems:"center", justifyContent:"center", gap:7, cursor:"pointer" }}>
-              {Ic.check} Tandai sudah dimarkdown -{item.md.pct}%
+            <button onClick={()=>onMd(item.id, item.md.pct)} style={{ width:"100%", background:C.accent, border:"none", color:C.onAccent, padding:"11px", borderRadius:2, fontSize:12.5, fontWeight:700, display:"flex", alignItems:"center", justifyContent:"center", gap:7, cursor:"pointer", minHeight:44 }}>
+              {Ic.check} Tandai sudah dimarkdown −{item.md.pct}%
             </button>
           )}
           {item.phase==="done_md" && (
-            <button onClick={()=>onMd(item.id)} style={{ width:"100%", background:"transparent", border:`1px solid ${C.greenBorder}`, color:C.green, padding:"10px", borderRadius:11, fontSize:12.5, fontWeight:600, cursor:"pointer" }}>
+            <button onClick={()=>onMd(item.id)} style={{ width:"100%", background:"transparent", border:`1px solid ${C.greenBorder}`, color:C.green, padding:"10px", borderRadius:2, fontSize:12, fontWeight:600, cursor:"pointer", minHeight:40 }}>
               Batalkan markdown
             </button>
           )}
           {item.needsUpgrade && (
-            <div style={{ background:C.amberDim, border:`1px solid ${C.amberBorder}`, borderRadius:10, padding:"9px 12px", display:"flex", alignItems:"center", gap:8 }}>
-              <div>
-                <div style={{ fontSize:12, fontWeight:700, color:C.amber }}>Diskon naik ke {item.md.pct}%!</div>
-                <div style={{ fontSize:11, color:C.sub, marginTop:2 }}>Perlu update harga di rak — ceklis ulang setelah update</div>
-              </div>
+            <div style={{ background:C.amberDim, border:`1px solid ${C.amberBorder}`, borderRadius:2, padding:"9px 12px" }}>
+              <div style={{ fontFamily:FONT_UI, fontSize:12, fontWeight:700, color:C.amber }}>Diskon naik ke {item.md.pct}%</div>
+              <div style={{ fontFamily:FONT_UI, fontSize:11, color:C.sub, marginTop:2, lineHeight:1.4 }}>Perlu update harga di rak — ceklis ulang setelah label diganti.</div>
             </div>
           )}
           {item.needsUpgrade && (
-            <button onClick={()=>onMd(item.id, item.md.pct)} style={{ width:"100%", background:C.amber, border:"none", color:"#08090D", padding:"10px", borderRadius:11, fontSize:12.5, fontWeight:700, cursor:"pointer" }}>
+            <button onClick={()=>onMd(item.id, item.md.pct)} style={{ width:"100%", background:C.amber, border:"none", color:C.onAccent, padding:"10px", borderRadius:2, fontSize:12, fontWeight:700, cursor:"pointer", minHeight:40 }}>
               Sudah update harga ke −{item.md.pct}%
             </button>
           )}
           {item.phase==="sold_out" && (
-            <div style={{ background:C.orangeDim, borderRadius:11, padding:"10px 12px", fontSize:12, color:C.orange, textAlign:"center", fontWeight:600 }}>
+            <div style={{ background:C.orangeDim, border:`1px solid ${C.orangeBorder}`, borderRadius:2, padding:"10px 12px", fontFamily:FONT_UI, fontSize:11.5, color:C.orange, textAlign:"center", fontWeight:600 }}>
               Stok markdown habis terjual
             </div>
           )}
-          <button onClick={()=>onArchive(item.id)} style={{ width:"100%", background:"transparent", border:`1px solid ${C.line}`, color:C.sub, padding:"9px", borderRadius:10, fontSize:12, fontWeight:600, cursor:"pointer" }}>
+          <button onClick={()=>onArchive(item.id)} style={{ width:"100%", background:"transparent", border:`1px solid ${C.line}`, color:C.sub, padding:"9px", borderRadius:2, fontSize:11.5, fontWeight:600, cursor:"pointer" }}>
             Arsipkan (sembunyikan dari board)
           </button>
           <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:7 }}>
-            <button onClick={()=>onEdit(item)} style={{ background:"transparent", border:`1px solid ${C.line}`, color:C.sub, padding:"9px", borderRadius:10, fontSize:12, fontWeight:600, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:5 }}>
+            <button onClick={()=>onEdit(item)} style={{ background:"transparent", border:`1px solid ${C.line}`, color:C.sub, padding:"9px", borderRadius:2, fontSize:11.5, fontWeight:600, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:5 }}>
               {Ic.edit} Edit
             </button>
-            <button onClick={()=>onDel(item.id)} style={{ background:"transparent", border:`1px solid ${C.roseBorder}`, color:C.rose, padding:"9px", borderRadius:10, fontSize:12, fontWeight:600, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:5 }}>
+            <button onClick={()=>onDel(item.id)} style={{ background:"transparent", border:`1px solid ${C.roseBorder}`, color:C.rose, padding:"9px", borderRadius:2, fontSize:11.5, fontWeight:600, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:5 }}>
               {Ic.trash} Hapus
             </button>
           </div>
@@ -1155,18 +1111,18 @@ function FormModal({ initial, onSave, onClose, allItems=[] }) {
           onClose={() => setShowScanner(false)}
         />
       )}
-      <div style={{ position:"fixed",inset:0,zIndex:300,background:"rgba(4,5,8,.85)",display:"flex",alignItems:"flex-end" }}>
-        <div style={{ width:"100%",maxHeight:"94vh",overflowY:"auto",background:C.bgSoft,borderRadius:"20px 20px 0 0",padding:"18px 16px 36px",borderTop:`1px solid ${C.lineHi}` }}>
-          <div style={{ width:36,height:4,background:C.line,borderRadius:2,margin:"0 auto 16px" }}/>
-          <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:16 }}>
-            <span style={{ fontWeight:700,fontSize:16,color:C.text }}>{f.id?"Edit barang":"Tambah barang"}</span>
-            <button onClick={onClose} style={{ background:C.cardHi,border:"none",color:C.sub,width:30,height:30,borderRadius:15,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center" }}>{Ic.close}</button>
+      <div style={{ position:"fixed",inset:0,zIndex:300,background:"rgba(20,21,15,.55)",display:"flex",alignItems:"flex-end" }}>
+        <div style={{ width:"100%",maxHeight:"94vh",overflowY:"auto",background:C.bgSoft,borderRadius:"3px 3px 0 0",padding:"14px 12px 36px",borderTop:`1px solid ${C.lineHi}` }}>
+          <div style={{ width:36,height:3,background:C.lineHi,borderRadius:1,margin:"0 auto 14px" }}/>
+          <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:16,padding:"0 2px" }}>
+            <span style={{ fontFamily:FONT_DISPLAY,fontWeight:700,fontSize:22,letterSpacing:"-.035em",color:C.text }}>{f.id?"Edit barang":"Tambah barang"}</span>
+            <button onClick={onClose} aria-label="Tutup" style={{ background:"transparent",border:`1px solid ${C.lineHi}`,color:C.sub,width:36,height:36,borderRadius:2,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center" }}>{Ic.close}</button>
           </div>
 
           {/* Tipe */}
           <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:14 }}>
             {[{v:false,l:"Lokal",s:"Diskon 30–70%",c:C.green},{v:true,l:"Impor",s:"Diskon 70% di H-30",c:C.purple}].map(t=>(
-              <div key={t.v} onClick={()=>set("isImport",t.v)} style={{ padding:"11px 12px",borderRadius:12,border:`1.5px solid ${f.isImport===t.v?t.c:C.line}`,background:f.isImport===t.v?`${t.c}15`:"transparent",cursor:"pointer" }}>
+              <div key={t.v} onClick={()=>set("isImport",t.v)} style={{ padding:"11px 12px",borderRadius:2,border:`1.5px solid ${f.isImport===t.v?t.c:C.line}`,background:f.isImport===t.v?`${t.c}15`:"transparent",cursor:"pointer" }}>
                 <div style={{ fontWeight:700,fontSize:13,color:f.isImport===t.v?t.c:C.sub }}>{t.l}</div>
                 <div style={{ fontSize:10,color:C.faint,marginTop:2 }}>{t.s}</div>
               </div>
@@ -1178,8 +1134,8 @@ function FormModal({ initial, onSave, onClose, allItems=[] }) {
               <div>
                 <div style={{ fontSize:10.5,color:C.sub,marginBottom:5,fontWeight:600 }}>Barcode</div>
                 <div style={{ display:"flex",gap:7 }}>
-                  <input value={f.barcode} onChange={e=>set("barcode",e.target.value)} placeholder="Scan / ketik" style={{ flex:1,minWidth:0,background:C.bg,border:`1px solid ${C.line}`,borderRadius:10,padding:"10px 11px",color:C.text,fontSize:12.5,fontFamily:"ui-monospace,monospace" }}/>
-                  <button type="button" onClick={()=>setShowScanner(true)} style={{ width:42,height:42,background:C.accent,border:"none",borderRadius:10,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,color:"#08090D" }} title="Pindai barcode">
+                  <input value={f.barcode} onChange={e=>set("barcode",e.target.value)} placeholder="Scan / ketik" style={{ flex:1,minWidth:0,background:C.bg,border:`1px solid ${C.line}`,borderRadius:2,padding:"10px 11px",color:C.text,fontSize:12.5,fontFamily:FONT_MONO }}/>
+                  <button type="button" onClick={()=>setShowScanner(true)} style={{ width:42,height:42,background:C.accent,border:"none",borderRadius:2,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,color:C.onAccent }} title="Pindai barcode">
                     {Ic.camera}
                   </button>
                 </div>
@@ -1187,7 +1143,7 @@ function FormModal({ initial, onSave, onClose, allItems=[] }) {
                   <div style={{ fontSize:10.5, color:C.green, marginTop:5, fontWeight:600 }}>
                     ✓ Data SAP: stok {sapHit.qty}{sapHit.price>0 && ` · harga ${fmtRp(sapHit.price)}`}{existingQty>0 && !f.id && ` (total semua exp; batch lain sudah ${existingQty})`}
                     {f.id && String(sapHit.qty)!==String(f.qty) && (
-                      <button type="button" onClick={()=>setF(p=>({...p,qty:String(sapHit.qty)}))} style={{ marginLeft:8, background:"transparent", border:`1px solid ${C.greenBorder}`, color:C.green, borderRadius:6, padding:"1px 7px", fontSize:10, cursor:"pointer" }}>
+                      <button type="button" onClick={()=>setF(p=>({...p,qty:String(sapHit.qty)}))} style={{ marginLeft:8, background:"transparent", border:`1px solid ${C.greenBorder}`, color:C.green, borderRadius:2, padding:"1px 7px", fontSize:10, cursor:"pointer" }}>
                         pakai qty SAP
                       </button>
                     )}
@@ -1200,7 +1156,7 @@ function FormModal({ initial, onSave, onClose, allItems=[] }) {
 
               {/* Duplicate barcode warning */}
               {dupItem && (
-                <div style={{ gridColumn:"1/-1", background:C.amberDim, border:`1px solid ${C.amberBorder}`, borderRadius:11, padding:"11px 13px" }}>
+                <div style={{ gridColumn:"1/-1", background:C.amberDim, border:`1px solid ${C.amberBorder}`, borderRadius:2, padding:"11px 13px" }}>
                   <div style={{ display:"flex", alignItems:"flex-start", gap:10 }}>
                     <div style={{ flexShrink:0, color:C.amber, paddingTop:1 }}>{Ic.alert}</div>
                     <div style={{ flex:1 }}>
@@ -1214,7 +1170,7 @@ function FormModal({ initial, onSave, onClose, allItems=[] }) {
                         {" · "}{getDays(dupItem.expDate) >= 0 ? `Sisa ${getDays(dupItem.expDate)} hari` : "Sudah expired"}
                       </div>
                       <div style={{ display:"flex", gap:7 }}>
-                        <button onClick={()=>setForceAdd(true)} style={{ flex:1, background:"transparent", border:`1px solid ${C.amberBorder}`, color:C.amber, padding:"7px", borderRadius:8, fontSize:11.5, fontWeight:700, cursor:"pointer" }}>
+                        <button onClick={()=>setForceAdd(true)} style={{ flex:1, background:"transparent", border:`1px solid ${C.amberBorder}`, color:C.amber, padding:"7px", borderRadius:2, fontSize:11.5, fontWeight:700, cursor:"pointer" }}>
                           Tetap Tambah (Beda Batch)
                         </button>
                       </div>
@@ -1224,14 +1180,14 @@ function FormModal({ initial, onSave, onClose, allItems=[] }) {
               )}
 
               {!dupItem && otherBatches.length>0 && (
-                <div style={{ gridColumn:"1/-1", background:C.cardHi, border:`1px solid ${C.line}`, borderRadius:11, padding:"9px 12px", fontSize:11.5, color:C.sub, lineHeight:1.5 }}>
+                <div style={{ gridColumn:"1/-1", background:C.cardHi, border:`1px solid ${C.line}`, borderRadius:2, padding:"9px 12px", fontSize:11.5, color:C.sub, lineHeight:1.5 }}>
                   Barcode ini sudah ada dengan exp lain: {otherBatches.map(i=>`${new Date(i.expDate).toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"2-digit"})} (${i.qty} pcs)`).join(", ")}. Barang ini dicatat sebagai <b style={{ color:C.text }}>batch baru</b>.
                 </div>
               )}
 
               <div>
                 <div style={{ fontSize:10.5,color:C.sub,marginBottom:5,fontWeight:600 }}>Tanggal exp</div>
-                <input type="date" value={f.expDate} onChange={e=>set("expDate",e.target.value)} style={{ width:"100%",background:C.bg,border:`1px solid ${C.line}`,borderRadius:10,padding:"10px 11px",color:C.text,fontSize:12.5,colorScheme:"dark" }}/>
+                <input type="date" value={f.expDate} onChange={e=>set("expDate",e.target.value)} style={{ width:"100%",background:C.bg,border:`1px solid ${C.line}`,borderRadius:2,padding:"10px 11px",color:C.text,fontSize:12.5,fontFamily:FONT_MONO,colorScheme:document.documentElement.dataset.theme==="dark"?"dark":"light" }}/>
               </div>
             </div>
 
@@ -1242,12 +1198,12 @@ function FormModal({ initial, onSave, onClose, allItems=[] }) {
                   value={f.name}
                   onChange={e=>set("name",e.target.value)}
                   placeholder={isListening?"Mendengarkan...":"Nama produk"}
-                  style={{ flex:1, background:isListening?`${C.rose}18`:C.bg, border:`1px solid ${isListening?C.rose:C.line}`, borderRadius:10, padding:"10px 11px", color:C.text, fontSize:14, transition:"all .2s" }}
+                  style={{ flex:1, background:isListening?`${C.rose}18`:C.bg, border:`1px solid ${isListening?C.rose:C.line}`, borderRadius:2, padding:"10px 11px", color:C.text, fontSize:14, transition:"all .2s" }}
                 />
                 <button
                   type="button"
                   onClick={isListening ? stopVoice : startVoice}
-                  style={{ width:44, height:44, borderRadius:10, border:`1px solid ${isListening?C.rose:C.line}`, background:isListening?C.roseDim:C.cardHi, color:isListening?C.rose:C.sub, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, fontSize:20, transition:"all .2s", animation:isListening?"micPulse 1s ease-in-out infinite":"none" }}
+                  style={{ width:44, height:44, borderRadius:2, border:`1px solid ${isListening?C.rose:C.line}`, background:isListening?C.roseDim:C.cardHi, color:isListening?C.rose:C.sub, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, fontSize:20, transition:"all .2s", animation:isListening?"micPulse 1s ease-in-out infinite":"none" }}
                   title={isListening?"Tap untuk stop":"Tap untuk input suara"}
                 >
                   {Ic.mic}
@@ -1268,21 +1224,21 @@ function FormModal({ initial, onSave, onClose, allItems=[] }) {
             <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:8 }}>
               <div>
                 <div style={{ fontSize:10.5,color:C.sub,marginBottom:5,fontWeight:600 }}>Harga normal</div>
-                <input type="number" value={f.price} onChange={e=>set("price",e.target.value)} placeholder="0" style={{ width:"100%",background:C.bg,border:`1px solid ${C.line}`,borderRadius:10,padding:"10px 11px",color:C.text,fontSize:12.5 }}/>
+                <input type="number" value={f.price} onChange={e=>set("price",e.target.value)} placeholder="0" style={{ width:"100%",background:C.bg,border:`1px solid ${C.line}`,borderRadius:2,padding:"10px 11px",color:C.text,fontSize:12.5,fontFamily:FONT_MONO }}/>
               </div>
               <div>
                 <div style={{ fontSize:10.5,color:C.sub,marginBottom:5,fontWeight:600 }}>Qty / stok</div>
-                <input type="number" value={f.qty} onChange={e=>set("qty",e.target.value)} min="0" placeholder="1" style={{ width:"100%",background:C.bg,border:`1px solid ${C.line}`,borderRadius:10,padding:"10px 11px",color:C.text,fontSize:12.5 }}/>
+                <input type="number" value={f.qty} onChange={e=>set("qty",e.target.value)} min="0" placeholder="1" style={{ width:"100%",background:C.bg,border:`1px solid ${C.line}`,borderRadius:2,padding:"10px 11px",color:C.text,fontSize:12.5,fontFamily:FONT_MONO }}/>
               </div>
             </div>
 
-            <div style={{ background:C.bg,border:`1px solid ${C.line}`,borderRadius:12,padding:"12px 13px" }}>
+            <div style={{ background:C.bg,border:`1px solid ${C.line}`,borderRadius:2,padding:"12px 13px" }}>
               <GondolaPicker gondola={f.gondola||null} section={f.section||null} onChange={(g,s)=>setF(p=>({...p,gondola:g,section:s}))}/>
             </div>
 
             {/* Warning tanggal backdate / expired */}
             {days !== null && days < 0 && (
-              <div style={{ background:C.roseDim,border:`1px solid ${C.roseBorder}`,borderRadius:11,padding:"10px 13px",display:"flex",alignItems:"center",gap:8 }}>
+              <div style={{ background:C.roseDim,border:`1px solid ${C.roseBorder}`,borderRadius:2,padding:"10px 13px",display:"flex",alignItems:"center",gap:8 }}>
                 <span style={{ color:C.rose, display:"inline-flex" }}>{Ic.alert}</span>
                 <div>
                   <div style={{ fontSize:12.5,color:C.rose,fontWeight:700 }}>Tanggal sudah lewat!</div>
@@ -1291,7 +1247,7 @@ function FormModal({ initial, onSave, onClose, allItems=[] }) {
               </div>
             )}
             {mdPrev?.pct>0 && days!==null && days>=0 && (
-              <div style={{ background:getMDC()[mdPrev.tier].d,border:`1px solid ${getMDC()[mdPrev.tier].b}`,borderRadius:11,padding:"10px 13px",display:"flex",alignItems:"center",gap:8 }}>
+              <div style={{ background:getMDC()[mdPrev.tier].d,border:`1px solid ${getMDC()[mdPrev.tier].b}`,borderRadius:2,padding:"10px 13px",display:"flex",alignItems:"center",gap:8 }}>
                 <span style={{ color:getMDC()[mdPrev.tier].t }}>{Ic.tag}</span>
                 <span style={{ fontSize:12.5,color:getMDC()[mdPrev.tier].t,fontWeight:700 }}>
                   Otomatis diskon {mdPrev.pct}%{f.price>0&&` — ${fmtRp(f.price*(1-mdPrev.pct/100))}`}
@@ -1301,11 +1257,11 @@ function FormModal({ initial, onSave, onClose, allItems=[] }) {
 
           </div>
 
-          <div style={{ display:"grid",gridTemplateColumns:"1fr auto",gap:8,marginTop:6 }}>
-            <button onClick={submit} disabled={!!dupItem} style={{ background:dupItem?C.slateDim:C.accent,border:"none",color:dupItem?"#475569":"#08090D",padding:13,borderRadius:12,fontWeight:700,fontSize:14,cursor:dupItem?"not-allowed":"pointer",opacity:dupItem?.6:1 }}>
+          <div style={{ display:"grid",gridTemplateColumns:"1fr auto",gap:8,marginTop:6,position:"sticky",bottom:0,background:C.bgSoft,paddingTop:10 }}>
+            <button onClick={submit} disabled={!!dupItem} style={{ background:dupItem?C.slateDim:C.accent,border:`1px solid ${dupItem?C.slateBorder:C.accent}`,color:dupItem?C.sub:C.onAccent,padding:13,borderRadius:2,fontWeight:700,fontSize:13.5,cursor:dupItem?"not-allowed":"pointer",opacity:dupItem?.7:1,fontFamily:FONT_UI }}>
               {f.id?"Simpan perubahan":"Tambah barang"}
             </button>
-            <button onClick={onClose} style={{ background:"transparent",border:`1px solid ${C.line}`,color:C.sub,padding:"13px 18px",borderRadius:12,fontSize:13,cursor:"pointer" }}>
+            <button onClick={onClose} style={{ background:"transparent",border:`1px solid ${C.line}`,color:C.sub,padding:"13px 18px",borderRadius:2,fontSize:12.5,cursor:"pointer",fontFamily:FONT_UI }}>
               Batal
             </button>
           </div>
@@ -1409,8 +1365,8 @@ function LaporanView({ items, onBatalRetur }) {
     <div>
       {/* Pilih bulan */}
       <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14 }}>
-        <div style={{ fontWeight:700,fontSize:15,color:C.text }}>Laporan Bulanan</div>
-        <select value={bulan} onChange={e=>setBulan(e.target.value)} style={{ background:C.card,border:`1px solid ${C.line}`,borderRadius:9,padding:"7px 11px",color:C.text,fontSize:12,cursor:"pointer" }}>
+        <div style={{ fontFamily:FONT_DISPLAY,fontWeight:700,fontSize:19,letterSpacing:"-.03em",color:C.text }}>Laporan bulanan</div>
+        <select value={bulan} onChange={e=>setBulan(e.target.value)} style={{ background:C.card,border:`1px solid ${C.line}`,borderRadius:2,padding:"7px 11px",color:C.text,fontSize:12,cursor:"pointer" }}>
           {allMonths.map(m=>(
             <option key={m} value={m}>{fmtBulan(m)}</option>
           ))}
@@ -1425,31 +1381,34 @@ function LaporanView({ items, onBatalRetur }) {
           { l:"Expired",          v:expired.length,  ic:Ic.close, c:C.slate,  sub:"item" },
           { l:"Nilai diretur",    v:fmtRp2(nilaiRetur), ic:Ic.tag, c:C.green, sub:"diselamatkan" },
         ].map(s=>(
-          <div key={s.l} style={{ background:C.card,border:`1px solid ${C.line}`,borderRadius:14,padding:"13px 14px" }}>
-            <div style={{ color:s.c,marginBottom:8,display:"flex" }}>{s.ic}</div>
-            <div style={{ fontSize:18,fontWeight:800,color:s.c,lineHeight:1,fontVariantNumeric:"tabular-nums" }}>{s.v}</div>
-            <div style={{ fontSize:10,color:C.faint,marginTop:3 }}>{s.l}</div>
+          <div key={s.l} style={{ background:C.card,border:`1px solid ${C.line}`,borderRadius:2,padding:"12px 12px" }}>
+            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:10 }}>
+              <span style={{ fontFamily:FONT_MONO,fontSize:8.5,color:C.sub,letterSpacing:".06em" }}>{s.l.toUpperCase()}</span>
+              <span style={{ color:s.c,display:"flex",opacity:.85 }}>{s.ic}</span>
+            </div>
+            <div style={{ fontFamily:FONT_DISPLAY,fontSize:s.v.toString().startsWith("Rp")?17:24,fontWeight:700,color:s.c,lineHeight:1,fontVariantNumeric:"tabular-nums",letterSpacing:"-.03em" }}>{s.v}</div>
+            <div style={{ fontFamily:FONT_MONO,fontSize:8.5,color:C.sub,marginTop:4 }}>{s.sub}</div>
           </div>
         ))}
       </div>
 
       {/* Tabel per Gondola */}
-      <div style={{ background:C.card,border:`1px solid ${C.line}`,borderRadius:14,padding:"14px",marginBottom:12 }}>
-        <div style={{ fontWeight:700,fontSize:12.5,color:C.sub,marginBottom:12 }}>Breakdown per Gondola</div>
+      <div style={{ background:C.card,border:`1px solid ${C.line}`,borderRadius:3,padding:"14px",marginBottom:12 }}>
+        <div style={{ fontFamily:FONT_DISPLAY,fontWeight:700,fontSize:15,letterSpacing:"-.02em",color:C.text,marginBottom:12 }}>Breakdown per gondola</div>
         <div style={{ display:"grid",gridTemplateColumns:"auto 1fr 1fr 1fr",gap:"8px 12px",alignItems:"center" }}>
-          <div style={{ fontSize:10,color:C.faint }}>Gondola</div>
-          <div style={{ fontSize:10,color:C.faint,textAlign:"center" }}>Ditarik</div>
-          <div style={{ fontSize:10,color:C.faint,textAlign:"center" }}>Diretur</div>
-          <div style={{ fontSize:10,color:C.faint,textAlign:"center" }}>Total</div>
+          <div style={{ fontFamily:FONT_MONO,fontSize:8.5,color:C.sub,letterSpacing:".04em" }}>GONDOLA</div>
+          <div style={{ fontFamily:FONT_MONO,fontSize:8.5,color:C.sub,textAlign:"center" }}>TARIK</div>
+          <div style={{ fontFamily:FONT_MONO,fontSize:8.5,color:C.sub,textAlign:"center" }}>RETUR</div>
+          <div style={{ fontFamily:FONT_MONO,fontSize:8.5,color:C.sub,textAlign:"center" }}>TOTAL</div>
           {Object.entries(GONDOLAS).map(([k,g])=>{
             const dit = pulled.filter(i=>i.gondola===k).length;
             const dir = returned.filter(i=>i.gondola===k).length;
             return (
               <React.Fragment key={k}>
-                <div style={{ fontWeight:700,fontSize:13,color:g.color }}>{g.label}</div>
-                <div style={{ textAlign:"center",fontWeight:700,fontSize:14,color:dit>0?C.rose:C.faint }}>{dit}</div>
-                <div style={{ textAlign:"center",fontWeight:700,fontSize:14,color:dir>0?C.purple:C.faint }}>{dir}</div>
-                <div style={{ textAlign:"center",fontWeight:700,fontSize:14,color:C.text }}>{dit+dir}</div>
+                <div style={{ fontFamily:FONT_UI,fontWeight:700,fontSize:12,color:g.color }}>{g.label}</div>
+                <div style={{ textAlign:"center",fontFamily:FONT_MONO,fontWeight:600,fontSize:13,color:dit>0?C.rose:C.faint }}>{dit}</div>
+                <div style={{ textAlign:"center",fontFamily:FONT_MONO,fontWeight:600,fontSize:13,color:dir>0?C.purple:C.faint }}>{dir}</div>
+                <div style={{ textAlign:"center",fontFamily:FONT_MONO,fontWeight:600,fontSize:13,color:C.text }}>{dit+dir}</div>
               </React.Fragment>
             );
           })}
@@ -1461,8 +1420,8 @@ function LaporanView({ items, onBatalRetur }) {
 
       {/* Bar Chart minggu */}
       {weekData.length > 0 && (
-        <div style={{ background:C.card,border:`1px solid ${C.line}`,borderRadius:14,padding:"14px",marginBottom:12 }}>
-          <div style={{ fontWeight:700,fontSize:12.5,color:C.sub,marginBottom:14 }}>Aktivitas per Minggu</div>
+        <div style={{ background:C.card,border:`1px solid ${C.line}`,borderRadius:3,padding:"14px",marginBottom:12 }}>
+          <div style={{ fontFamily:FONT_DISPLAY,fontWeight:700,fontSize:15,letterSpacing:"-.02em",color:C.text,marginBottom:14 }}>Aktivitas per minggu</div>
           <div style={{ display:"flex",alignItems:"flex-end",gap:10,height:120,paddingBottom:4 }}>
             {weekData.map(w=>(
               <div key={w.w} style={{ flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:3,height:"100%",justifyContent:"flex-end" }}>
@@ -1472,8 +1431,8 @@ function LaporanView({ items, onBatalRetur }) {
                   {/* Bar retur */}
                   <div style={{ flex:1,background:C.purple,borderRadius:"4px 4px 0 0",height:`${(w.retur/maxBar)*100}%`,minHeight:w.retur>0?4:0,transition:"height .4s" }}/>
                 </div>
-                <div style={{ fontSize:10,color:C.faint }}>{w.label.replace("Minggu ","Mg ")}</div>
-                <div style={{ fontSize:9,color:C.faint }}>{w.tarik>0?`${w.tarik}↑`:""}{w.retur>0?` ${w.retur}↩`:""}</div>
+                <div style={{ fontFamily:FONT_MONO,fontSize:9,color:C.sub }}>{w.label.replace("Minggu ","M")}</div>
+                <div style={{ fontFamily:FONT_MONO,fontSize:8.5,color:C.sub }}>{w.tarik>0?`${w.tarik}↑`:""}{w.retur>0?` ${w.retur}↩`:""}</div>
               </div>
             ))}
           </div>
@@ -1491,7 +1450,7 @@ function LaporanView({ items, onBatalRetur }) {
       )}
 
       {/* Riwayat list */}
-      <div style={{ background:C.card,border:`1px solid ${C.line}`,borderRadius:14,padding:"14px",marginBottom:12 }}>
+      <div style={{ background:C.card,border:`1px solid ${C.line}`,borderRadius:3,padding:"14px",marginBottom:12 }}>
         <div style={{ fontWeight:700,fontSize:12.5,color:C.sub,marginBottom:12 }}>Riwayat Tindakan</div>
         {[...pulled.map(i=>({...i,_aksi:"tarik",_tgl:i.pulledAt})),
           ...returned.map(i=>({...i,_aksi:"retur",_tgl:i.returnedAt}))
@@ -1516,7 +1475,7 @@ function LaporanView({ items, onBatalRetur }) {
               </div>
               {item.gondola && <LocBadge gondola={item.gondola} section={item.section}/>}
               {item._aksi==="retur" && onBatalRetur && (
-                <button onClick={()=>onBatalRetur(item.id)} style={{ background:"transparent",border:`1px solid ${C.line}`,color:C.faint,padding:"4px 9px",borderRadius:7,fontSize:10.5,fontWeight:600,cursor:"pointer",flexShrink:0,whiteSpace:"nowrap" }}>
+                <button onClick={()=>onBatalRetur(item.id)} style={{ background:"transparent",border:`1px solid ${C.line}`,color:C.faint,padding:"4px 9px",borderRadius:2,fontSize:10.5,fontWeight:600,cursor:"pointer",flexShrink:0,whiteSpace:"nowrap" }}>
                   Batal
                 </button>
               )}
@@ -1526,7 +1485,7 @@ function LaporanView({ items, onBatalRetur }) {
       </div>
 
       {/* Share button */}
-      <button onClick={shareReport} style={{ width:"100%",background:C.accent,border:"none",color:"#08090D",padding:"13px",borderRadius:12,fontWeight:700,fontSize:14,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:8,marginBottom:16 }}>
+      <button onClick={shareReport} style={{ width:"100%",background:C.accent,border:"none",color:C.onAccent,padding:"13px",borderRadius:2,fontWeight:700,fontSize:14,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:8,marginBottom:16 }}>
         Bagikan Laporan
       </button>
     </div>
@@ -1589,7 +1548,7 @@ function CatatanView({ items, onEdit, onToggleCatat }) {
   return (
     <div>
       {/* Progress pencatatan */}
-      <div style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:14, padding:"13px 14px", marginBottom:12 }}>
+      <div style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:3, padding:"13px 14px", marginBottom:12 }}>
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:9 }}>
           <div style={{ fontSize:13, fontWeight:700, color:C.text }}>Progress Pencatatan</div>
           <div style={{ fontSize:17, fontWeight:900, color:belumCount===0&&totalCount>0?C.green:C.accent, fontVariantNumeric:"tabular-nums" }}>
@@ -1609,22 +1568,22 @@ function CatatanView({ items, onEdit, onToggleCatat }) {
         {/* Gondola filter */}
         <div style={{ display:"flex", gap:4 }}>
           {["all","A","B","C","D"].map(g=>(
-            <button key={g} onClick={()=>setSortG(g)} style={{ background:sortG===g?C.accent:C.card, border:`1px solid ${sortG===g?C.accent:C.line}`, color:sortG===g?"#08090D":C.sub, padding:"5px 11px", borderRadius:8, fontSize:12, fontWeight:700, cursor:"pointer" }}>
+            <button key={g} onClick={()=>setSortG(g)} style={{ background:sortG===g?C.accent:C.card, border:`1px solid ${sortG===g?C.accent:C.line}`, color:sortG===g?C.onAccent:C.sub, padding:"5px 11px", borderRadius:2, fontSize:12, fontWeight:700, cursor:"pointer" }}>
               {g==="all"?"Semua":g}
             </button>
           ))}
         </div>
         {/* Phase filter */}
-        <select value={phase} onChange={e=>setPhase(e.target.value)} style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:8, padding:"5px 9px", color:C.sub, fontSize:12, cursor:"pointer" }}>
+        <select value={phase} onChange={e=>setPhase(e.target.value)} style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:2, padding:"5px 9px", color:C.sub, fontSize:12, cursor:"pointer" }}>
           <option value="all">Semua status</option>
           <option value="md">Ada diskon</option>
           <option value="pull">Siap tarik</option>
         </select>
         {/* Hide sudah dicatat */}
-        <button onClick={()=>setHideCatat(p=>!p)} style={{ background:hideCatat?C.greenDim:C.card, border:`1px solid ${hideCatat?C.greenBorder:C.line}`, color:hideCatat?C.green:C.sub, padding:"5px 11px", borderRadius:8, fontSize:11.5, fontWeight:600, cursor:"pointer", marginLeft:"auto" }}>
+        <button onClick={()=>setHideCatat(p=>!p)} style={{ background:hideCatat?C.greenDim:C.card, border:`1px solid ${hideCatat?C.greenBorder:C.line}`, color:hideCatat?C.green:C.sub, padding:"5px 11px", borderRadius:2, fontSize:11.5, fontWeight:600, cursor:"pointer", marginLeft:"auto" }}>
           {hideCatat ? "✓ Sembunyikan yg dicatat" : "Tampilkan semua"}
         </button>
-        <button onClick={()=>setSortCol("input")} style={{ background:sortCol==="input"?C.accentDim:C.card, border:`1px solid ${sortCol==="input"?C.accentBorder:C.line}`, color:sortCol==="input"?C.accent:C.sub, padding:"5px 11px", borderRadius:8, fontSize:11.5, fontWeight:600, cursor:"pointer" }}>
+        <button onClick={()=>setSortCol("input")} style={{ background:sortCol==="input"?C.accentDim:C.card, border:`1px solid ${sortCol==="input"?C.accentBorder:C.line}`, color:sortCol==="input"?C.accent:C.sub, padding:"5px 11px", borderRadius:2, fontSize:11.5, fontWeight:600, cursor:"pointer" }}>
           Terbaru Diinput
         </button>
       </div>
@@ -1632,7 +1591,7 @@ function CatatanView({ items, onEdit, onToggleCatat }) {
       {/* Search */}
       <div style={{ position:"relative", marginBottom:10 }}>
         <div style={{ position:"absolute", left:11, top:"50%", transform:"translateY(-50%)", color:C.faint, pointerEvents:"none" }}>{Ic.search}</div>
-        <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Cari nama atau barcode..." style={{ width:"100%", background:C.card, border:`1px solid ${C.line}`, borderRadius:10, padding:"9px 12px 9px 34px", color:C.text, fontSize:13 }}/>
+        <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Cari nama atau barcode..." style={{ width:"100%", background:C.card, border:`1px solid ${C.line}`, borderRadius:2, padding:"9px 12px 9px 34px", color:C.text, fontSize:13 }}/>
       </div>
 
       {/* Sort header — tap untuk sort */}
@@ -1666,15 +1625,15 @@ function CatatanView({ items, onEdit, onToggleCatat }) {
             <div key={item.id} style={{ display:"grid", gridTemplateColumns:"30px 1fr 90px 56px 44px", gap:0, padding:"9px 10px", background:done?"rgba(52,211,153,.05)":isOdd?"transparent":"rgba(255,255,255,.02)", borderBottom:idx<list.length-1?`1px solid ${C.line}`:"none", alignItems:"center", opacity:done?0.55:1, transition:"opacity .2s,background .2s" }}>
               {/* Checkbox */}
               <div onClick={()=>onToggleCatat(item.id)} style={{ cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center" }}>
-                <div style={{ width:20, height:20, borderRadius:6, border:`2px solid ${done?C.green:C.line}`, background:done?C.green:"transparent", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
-                  {done && <span style={{ color:"#08090D", fontSize:12, fontWeight:900 }}>✓</span>}
+                <div style={{ width:20, height:20, borderRadius:2, border:`2px solid ${done?C.green:C.line}`, background:done?C.green:"transparent", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
+                  {done && <span style={{ color:C.onAccent, fontSize:12, fontWeight:900 }}>✓</span>}
                 </div>
               </div>
 
               {/* Nama + barcode */}
               <div style={{ minWidth:0 }} onClick={()=>onToggleCatat(item.id)}>
                 <div style={{ fontSize:13, fontWeight:600, color:C.text, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", lineHeight:1.3, textDecoration:done?"line-through":"none" }}>{item.name}</div>
-                <div style={{ fontSize:10, color:C.faint, fontFamily:"ui-monospace,monospace", marginTop:1 }}>{item.barcode}</div>
+                <div style={{ fontSize:10, color:C.faint, fontFamily:FONT_MONO, marginTop:1 }}>{item.barcode}</div>
                 <div style={{ fontSize:9.5, color:C.faint, marginTop:2 }}>
                   Input: {item.addedAt ? new Date(item.addedAt).toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"2-digit"}) : "—"}
                 </div>
@@ -1693,7 +1652,7 @@ function CatatanView({ items, onEdit, onToggleCatat }) {
               {/* Lokasi */}
               <div style={{ textAlign:"center" }}>
                 {item.gondola ? (
-                  <span style={{ background:GONDOLAS[item.gondola].dim, color:GONDOLAS[item.gondola].color, borderRadius:6, padding:"2px 6px", fontSize:10.5, fontWeight:700 }}>
+                  <span style={{ background:GONDOLAS[item.gondola].dim, color:GONDOLAS[item.gondola].color, borderRadius:2, padding:"2px 6px", fontSize:10.5, fontWeight:700 }}>
                     {item.section||item.gondola}
                   </span>
                 ) : <span style={{ color:C.faint, fontSize:10 }}>—</span>}
@@ -1702,7 +1661,7 @@ function CatatanView({ items, onEdit, onToggleCatat }) {
               {/* Status + edit */}
               <div style={{ textAlign:"center", display:"flex", flexDirection:"column", alignItems:"center", gap:3 }}>
                 <span style={{ color:sl.c, fontSize:10.5, fontWeight:800 }}>{sl.l}</span>
-                <button onClick={()=>onEdit(item)} style={{ background:"transparent",border:`1px solid ${C.line}`,color:C.faint,borderRadius:5,padding:"2px 7px",fontSize:9.5,cursor:"pointer" }}>edit</button>
+                <button onClick={()=>onEdit(item)} style={{ background:"transparent",border:`1px solid ${C.line}`,color:C.faint,borderRadius:2,padding:"2px 7px",fontSize:9.5,cursor:"pointer" }}>edit</button>
               </div>
             </div>
           );
@@ -1720,85 +1679,66 @@ function CatatanView({ items, onEdit, onToggleCatat }) {
 // ─── Splash Screen ────────────────────────────────────────────────────────────
 function SplashScreen({ onDone }) {
   const [phase, setPhase] = useState(0);
-  // phase 0: icon muncul, phase 1: text muncul, phase 2: fade out
-
+  // phase 0: label masuk · phase 1: barcode tercetak · phase 2: fade out
   useEffect(() => {
-    const t1 = setTimeout(() => setPhase(1), 400);
-    const t2 = setTimeout(() => setPhase(2), 1600);
-    const t3 = setTimeout(() => onDone(), 2200);
+    const t1 = setTimeout(() => setPhase(1), 260);
+    const t2 = setTimeout(() => setPhase(2), 1180);
+    const t3 = setTimeout(() => onDone(), 1680);
     return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); };
   }, []);
 
   return (
     <div style={{
-      position:"fixed", inset:0, zIndex:9999,
-      background:"#080B12",
-      display:"flex", flexDirection:"column",
-      alignItems:"center", justifyContent:"center", gap:20,
+      position:"fixed", inset:0, zIndex:9999, background:C.bg,
+      display:"flex", alignItems:"center", justifyContent:"center", padding:24,
       opacity: phase === 2 ? 0 : 1,
-      transition: phase === 2 ? "opacity .55s ease" : "none",
+      transition: phase === 2 ? "opacity .45s ease" : "none",
     }}>
-      {/* Animated ring + icon */}
-      <div style={{ position:"relative", width:96, height:96 }}>
-        {/* Outer spinning ring */}
-        <svg width="96" height="96" style={{ position:"absolute", inset:0, animation:"spin 1.8s linear infinite" }}>
-          <circle cx="48" cy="48" r="42" fill="none"
-            stroke="rgba(129,140,248,.15)" strokeWidth="3"/>
-          <circle cx="48" cy="48" r="42" fill="none"
-            stroke="#818CF8" strokeWidth="3"
-            strokeLinecap="round"
-            strokeDasharray="60 204"
-          />
-        </svg>
-        {/* Inner icon box */}
+      <div style={{
+        width:"100%", maxWidth:280, background:C.card, border:`1px solid ${C.lineHi}`,
+        borderRadius:3, padding:"22px 20px 18px", position:"relative", overflow:"hidden",
+        transform: phase === 2 ? "translateY(-6px)" : "translateY(0)",
+        transition:"transform .45s ease",
+      }}>
         <div style={{
-          position:"absolute", inset:12,
-          background:"linear-gradient(135deg,rgba(129,140,248,.2),rgba(192,132,252,.15))",
-          border:"1px solid rgba(129,140,248,.35)",
-          borderRadius:20,
-          display:"flex", alignItems:"center", justifyContent:"center",
-          transform: phase >= 0 ? "scale(1)" : "scale(0.5)",
-          transition: "transform .4s cubic-bezier(.34,1.56,.64,1)",
-        }}>
-          <span style={{ display:"inline-flex", transform:"scale(1.8)", color:C.accent }}>{Ic.bag}</span>
+          position:"absolute", top:0, left:0, height:4, width: phase>=1 ? "100%" : "0%",
+          background:C.accent, transition:"width .55s cubic-bezier(.16,1,.3,1)",
+        }}/>
+        <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:18 }}>
+          <div style={{
+            width:34, height:34, background:C.accent, borderRadius:2, flexShrink:0,
+            display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:2.5,
+          }}>
+            <span style={{ fontFamily:FONT_MONO, fontSize:8, fontWeight:700, letterSpacing:".08em", color:C.onAccent, lineHeight:1 }}>EXP</span>
+            <span style={{ display:"flex", alignItems:"flex-end", gap:1.2, height:6 }}>
+              {[2,4,2,5,3,2,4,2].map((h,i)=><span key={i} style={{ width:1.3, height:h, background:C.onAccent, opacity:.9 }}/>)}
+            </span>
+          </div>
+          <div>
+            <div style={{ fontFamily:FONT_DISPLAY, fontSize:25, fontWeight:700, letterSpacing:"-.045em", lineHeight:1, color:C.text }}>ExpTracker</div>
+            <div style={{ fontFamily:FONT_MONO, fontSize:8.5, color:C.sub, letterSpacing:".12em", marginTop:5 }}>CEK KEDALUWARSA</div>
+          </div>
+        </div>
+
+        <div style={{ height:22, display:"flex", alignItems:"flex-end", gap:2, overflow:"hidden", marginBottom:10 }}>
+          {[5,9,3,12,6,4,10,7,3,11,5,8,4,12,6,3,9,5,7,4,10,6,3,8].map((h,i)=>(
+            <span key={i} style={{
+              width:i%3===0?2:1.5, height:h, background:C.text,
+              transform: phase>=1 ? "scaleY(1)" : "scaleY(0)",
+              transformOrigin:"bottom",
+              transition:`transform .32s cubic-bezier(.16,1,.3,1) ${i*14}ms`,
+            }}/>
+          ))}
+        </div>
+        <div style={{ display:"flex", justifyContent:"space-between", fontFamily:FONT_MONO, fontSize:8.5, color:C.sub, letterSpacing:".06em" }}>
+          <span>DATA LOKAL</span>
+          <span>{phase>=1 ? "SIAP" : "MEMUAT"}</span>
         </div>
       </div>
-
-      {/* App name */}
-      <div style={{
-        textAlign:"center",
-        opacity: phase >= 1 ? 1 : 0,
-        transform: phase >= 1 ? "translateY(0)" : "translateY(12px)",
-        transition: "opacity .4s ease, transform .4s ease",
-      }}>
-        <div style={{ fontSize:24, fontWeight:800, color:"#E7EAF0", letterSpacing:"-.5px" }}>
-          ExpTracker
-        </div>
-        <div style={{ fontSize:12, color:"#4A536A", marginTop:4, letterSpacing:".5px" }}>
-          MONITORING KEDALUWARSA
-        </div>
-      </div>
-
-      {/* Loading dots */}
-      <div style={{
-        display:"flex", gap:6, marginTop:8,
-        opacity: phase >= 1 ? 1 : 0,
-        transition: "opacity .3s ease .2s",
-      }}>
-        {[0,1,2].map(i=>(
-          <div key={i} style={{
-            width:5, height:5, borderRadius:3,
-            background:"#818CF8",
-            animation:`dot .9s ease-in-out ${i*0.18}s infinite`,
-          }}/>
-        ))}
-      </div>
-
       <style>{`
-        @keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
-        @keyframes dot      { 0%,80%,100%{transform:scale(.5);opacity:.3} 40%{transform:scale(1);opacity:1} }
-        @keyframes micPulse  { 0%{box-shadow:0 0 0 0 ${C.rose}50} 100%{box-shadow:0 0 0 8px ${C.rose}00} }
-        @keyframes voiceBar  { from{height:3px} to{height:18px} }
+        @media (prefers-reduced-motion: reduce){
+          *{transition-duration:.01ms !important; animation-duration:.01ms !important}
+        }
       `}</style>
     </div>
   );
@@ -1891,40 +1831,40 @@ function TelegramSetupModal({ onClose, onSaved }) {
   };
 
   return (
-    <div style={{ position:"fixed",inset:0,zIndex:400,background:"rgba(4,5,8,.85)",display:"flex",alignItems:"flex-end" }}>
-      <div style={{ width:"100%",maxHeight:"90vh",overflowY:"auto",background:C.bgSoft,borderRadius:"20px 20px 0 0",padding:"18px 16px 32px",borderTop:`1px solid ${C.lineHi}` }}>
-        <div style={{ width:36,height:4,background:C.line,borderRadius:2,margin:"0 auto 16px" }}/>
-        <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:16 }}>
-          <span style={{ fontWeight:700,fontSize:16,color:C.text }}>Notifikasi Telegram</span>
-          <button onClick={onClose} style={{ background:C.cardHi,border:"none",color:C.sub,width:30,height:30,borderRadius:15,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center" }}>{Ic.close}</button>
+    <div style={{ position:"fixed",inset:0,zIndex:400,background:"rgba(20,21,15,.55)",display:"flex",alignItems:"flex-end" }}>
+      <div style={{ width:"100%",maxHeight:"90vh",overflowY:"auto",background:C.bgSoft,borderRadius:"3px 3px 0 0",padding:"14px 12px 32px",borderTop:`1px solid ${C.lineHi}` }}>
+        <div style={{ width:36,height:3,background:C.lineHi,borderRadius:1,margin:"0 auto 14px" }}/>
+        <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:16,padding:"0 2px" }}>
+          <span style={{ fontFamily:FONT_DISPLAY,fontWeight:700,fontSize:21,letterSpacing:"-.035em",color:C.text }}>Notifikasi Telegram</span>
+          <button onClick={onClose} aria-label="Tutup" style={{ background:"transparent",border:`1px solid ${C.lineHi}`,color:C.sub,width:36,height:36,borderRadius:2,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center" }}>{Ic.close}</button>
         </div>
 
-        <div style={{ background:C.accentDim, border:`1px solid ${C.accentBorder}`, borderRadius:12, padding:"12px 13px", marginBottom:16, fontSize:12, color:C.sub, lineHeight:1.6 }}>
+        <div style={{ background:C.accentDim, border:`1px solid ${C.accentBorder}`, borderRadius:2, padding:"12px 13px", marginBottom:16, fontSize:12, color:C.sub, lineHeight:1.6 }}>
           Ringkasan barang yang perlu tindakan akan otomatis dikirim ke Telegram <b style={{color:C.accent}}>sekali sehari</b> saat kamu buka aplikasi ini.
         </div>
 
         <div style={{ display:"grid", gap:12, marginBottom:16 }}>
           <div>
             <div style={{ fontSize:10.5,color:C.sub,marginBottom:5,fontWeight:600 }}>Bot Token</div>
-            <input value={token} onChange={e=>setToken(e.target.value)} placeholder="123456789:AAH..." style={{ width:"100%",background:C.bg,border:`1px solid ${C.line}`,borderRadius:10,padding:"10px 11px",color:C.text,fontSize:12.5,fontFamily:"ui-monospace,monospace" }}/>
+            <input value={token} onChange={e=>setToken(e.target.value)} placeholder="123456789:AAH..." style={{ width:"100%",background:C.bg,border:`1px solid ${C.line}`,borderRadius:2,padding:"10px 11px",color:C.text,fontSize:12.5,fontFamily:FONT_MONO }}/>
           </div>
           <div>
             <div style={{ fontSize:10.5,color:C.sub,marginBottom:5,fontWeight:600 }}>Chat ID</div>
-            <input value={chatId} onChange={e=>setChatId(e.target.value)} placeholder="987654321" style={{ width:"100%",background:C.bg,border:`1px solid ${C.line}`,borderRadius:10,padding:"10px 11px",color:C.text,fontSize:12.5,fontFamily:"ui-monospace,monospace" }}/>
+            <input value={chatId} onChange={e=>setChatId(e.target.value)} placeholder="987654321" style={{ width:"100%",background:C.bg,border:`1px solid ${C.line}`,borderRadius:2,padding:"10px 11px",color:C.text,fontSize:12.5,fontFamily:FONT_MONO }}/>
           </div>
         </div>
 
         {testMsg && (
-          <div style={{ background:testMsg.ok?C.greenDim:C.roseDim, border:`1px solid ${testMsg.ok?C.greenBorder:C.roseBorder}`, borderRadius:10, padding:"9px 12px", marginBottom:14, fontSize:12, color:testMsg.ok?C.green:C.rose, fontWeight:600 }}>
+          <div style={{ background:testMsg.ok?C.greenDim:C.roseDim, border:`1px solid ${testMsg.ok?C.greenBorder:C.roseBorder}`, borderRadius:2, padding:"9px 12px", marginBottom:14, fontSize:12, color:testMsg.ok?C.green:C.rose, fontWeight:600 }}>
             {testMsg.txt}
           </div>
         )}
 
         <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:8 }}>
-          <button onClick={testSend} disabled={!token||!chatId||testing} style={{ background:"transparent",border:`1px solid ${C.accentBorder}`,color:C.accent,padding:12,borderRadius:12,fontWeight:700,fontSize:13,cursor:token&&chatId?"pointer":"not-allowed",opacity:token&&chatId?1:.5 }}>
+          <button onClick={testSend} disabled={!token||!chatId||testing} style={{ background:"transparent",border:`1px solid ${C.accentBorder}`,color:C.accent,padding:12,borderRadius:2,fontWeight:700,fontSize:13,cursor:token&&chatId?"pointer":"not-allowed",opacity:token&&chatId?1:.5 }}>
             {testing?"Mengirim...":"Test Kirim"}
           </button>
-          <button onClick={save} disabled={!token||!chatId} style={{ background:C.accent,border:"none",color:"#08090D",padding:12,borderRadius:12,fontWeight:700,fontSize:13,cursor:token&&chatId?"pointer":"not-allowed",opacity:token&&chatId?1:.5 }}>
+          <button onClick={save} disabled={!token||!chatId} style={{ background:C.accent,border:"none",color:C.onAccent,padding:12,borderRadius:2,fontWeight:700,fontSize:13,cursor:token&&chatId?"pointer":"not-allowed",opacity:token&&chatId?1:.5 }}>
             Simpan
           </button>
         </div>
@@ -2092,7 +2032,7 @@ function JadwalCekView() {
               {planActive ? `${plan.dates.length} hari masuk · tiap rak dicek ${plan.cycles}×` : "Belum ada jadwal bulanan"}
             </div>
           </div>
-          <button onClick={showGen ? ()=>setShowGen(false) : openGen} style={{ background:showGen?"transparent":C.accent, border:showGen?`1px solid ${C.line}`:"none", color:showGen?C.sub:"#08090D", padding:"8px 14px", borderRadius:10, fontSize:12.5, fontWeight:700, cursor:"pointer", whiteSpace:"nowrap" }}>
+          <button onClick={showGen ? ()=>setShowGen(false) : openGen} style={{ background:showGen?"transparent":C.accent, border:showGen?`1px solid ${C.line}`:"none", color:showGen?C.sub:C.onAccent, padding:"8px 14px", borderRadius:2, fontSize:12.5, fontWeight:700, cursor:"pointer", whiteSpace:"nowrap" }}>
             {showGen ? "Tutup" : planActive ? "Buat ulang" : "Buat jadwal"}
           </button>
         </div>
@@ -2105,9 +2045,9 @@ function JadwalCekView() {
             <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:12 }}>
               <span style={{ fontSize:12.5, color:C.sub, fontWeight:600 }}>Hari masuk bulan ini</span>
               <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-                <button onClick={()=>spreadTo(sel.length-1)} style={{ width:38, height:38, borderRadius:10, background:C.cardHi, border:`1px solid ${C.line}`, color:C.text, fontSize:18, fontWeight:700, cursor:"pointer" }}>−</button>
+                <button onClick={()=>spreadTo(sel.length-1)} style={{ width:38, height:38, borderRadius:2, background:C.cardHi, border:`1px solid ${C.line}`, color:C.text, fontSize:18, fontWeight:700, cursor:"pointer" }}>−</button>
                 <span style={{ fontSize:22, fontWeight:800, color:C.text, minWidth:32, textAlign:"center", fontVariantNumeric:"tabular-nums" }}>{sel.length}</span>
-                <button onClick={()=>spreadTo(sel.length+1)} style={{ width:38, height:38, borderRadius:10, background:C.cardHi, border:`1px solid ${C.line}`, color:C.text, fontSize:18, fontWeight:700, cursor:"pointer" }}>+</button>
+                <button onClick={()=>spreadTo(sel.length+1)} style={{ width:38, height:38, borderRadius:2, background:C.cardHi, border:`1px solid ${C.line}`, color:C.text, fontSize:18, fontWeight:700, cursor:"pointer" }}>+</button>
               </div>
             </div>
 
@@ -2117,7 +2057,7 @@ function JadwalCekView() {
               {remDates.map(d=>{
                 const on = sel.includes(d);
                 return (
-                  <button key={d} onClick={()=>toggleDate(d)} style={{ background:on?C.accent:C.cardHi, border:`1px solid ${on?C.accent:C.line}`, color:on?"#08090D":C.sub, borderRadius:9, padding:"9px 0", fontSize:12.5, fontWeight:700, cursor:"pointer", fontVariantNumeric:"tabular-nums" }}>
+                  <button key={d} onClick={()=>toggleDate(d)} style={{ background:on?C.accent:C.cardHi, border:`1px solid ${on?C.accent:C.line}`, color:on?C.onAccent:C.sub, borderRadius:2, padding:"9px 0", fontSize:12.5, fontWeight:700, cursor:"pointer", fontVariantNumeric:"tabular-nums" }}>
                     {Number(d.slice(8))}
                   </button>
                 );
@@ -2127,7 +2067,7 @@ function JadwalCekView() {
             <div style={{ fontSize:12.5, color:C.sub, fontWeight:600, marginBottom:7 }}>Tiap rak dicek berapa kali bulan ini?</div>
             <div style={{ display:"flex", gap:7, marginBottom:10 }}>
               {[1,2,3].map(n=>(
-                <button key={n} onClick={()=>setCycles(n)} style={{ flex:1, background:cycles===n?C.accentDim:C.cardHi, border:`1.5px solid ${cycles===n?C.accentBorder:C.line}`, color:cycles===n?C.accent:C.sub, padding:"10px 0", borderRadius:10, fontSize:13, fontWeight:700, cursor:"pointer" }}>{n}×</button>
+                <button key={n} onClick={()=>setCycles(n)} style={{ flex:1, background:cycles===n?C.accentDim:C.cardHi, border:`1.5px solid ${cycles===n?C.accentBorder:C.line}`, color:cycles===n?C.accent:C.sub, padding:"10px 0", borderRadius:2, fontSize:13, fontWeight:700, cursor:"pointer" }}>{n}×</button>
               ))}
             </div>
             <div style={{ fontSize:11.5, color:C.faint, lineHeight:1.5, marginBottom:12 }}>
@@ -2135,7 +2075,7 @@ function JadwalCekView() {
               {cycles===1 && " Sekali sebulan cukup rawan — barang bisa terlewat."}
               {cycles>=2 && " Rak yang sama dicek kira-kira tiap " + Math.max(1, Math.round(30/cycles)) + " hari."}
             </div>
-            <button onClick={makePlan} disabled={!sel.length} style={{ width:"100%", background:C.accent, border:"none", color:"#08090D", padding:13, borderRadius:12, fontWeight:700, fontSize:14, cursor:"pointer", opacity:sel.length?1:.4 }}>
+            <button onClick={makePlan} disabled={!sel.length} style={{ width:"100%", background:C.accent, border:"none", color:C.onAccent, padding:13, borderRadius:2, fontWeight:700, fontSize:14, cursor:"pointer", opacity:sel.length?1:.4 }}>
               Buat Jadwal
             </button>
           </div>
@@ -2153,7 +2093,7 @@ function JadwalCekView() {
                 const isToday = d===today;
                 const done = secs.filter(x=>checkLog[d] && checkLog[d][x]).length;
                 return (
-                  <div key={d} style={{ background:isToday?C.accentDim:C.cardHi, border:`1px solid ${isToday?C.accentBorder:C.line}`, borderRadius:12, padding:"10px 12px", opacity:d<today?.7:1 }}>
+                  <div key={d} style={{ background:isToday?C.accentDim:C.cardHi, border:`1px solid ${isToday?C.accentBorder:C.line}`, borderRadius:2, padding:"10px 12px", opacity:d<today?.7:1 }}>
                     <div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", marginBottom:7 }}>
                       <span style={{ fontSize:12.5, fontWeight:700, color:isToday?C.accent:C.text }}>
                         {isToday?"Hari ini · ":""}{DAY_LABELS[DAY_KEYS[dt.getDay()]]} {dt.getDate()} {dt.toLocaleDateString("id-ID",{month:"short"})}
@@ -2167,17 +2107,17 @@ function JadwalCekView() {
                       {secs.map(x=>{
                         const gg = secG[x] ? GONDOLAS[secG[x]] : null;
                         const ok = !!(checkLog[d] && checkLog[d][x]);
-                        return <span key={x} style={{ background:ok?C.greenDim:(gg?gg.dim:C.card), border:`1px solid ${ok?C.greenBorder:(gg?gg.border:C.line)}`, color:ok?C.green:(gg?gg.color:C.sub), borderRadius:7, padding:"3px 9px", fontSize:12, fontWeight:700 }}>{x}</span>;
+                        return <span key={x} style={{ background:ok?C.greenDim:(gg?gg.dim:C.card), border:`1px solid ${ok?C.greenBorder:(gg?gg.border:C.line)}`, color:ok?C.green:(gg?gg.color:C.sub), borderRadius:2, padding:"3px 9px", fontSize:12, fontWeight:700 }}>{x}</span>;
                       })}
                     </div>
                   </div>
                 );
               })}
               <div style={{ display:"flex", gap:8, marginTop:2 }}>
-                <button onClick={()=>setShowAllPlan(v=>!v)} style={{ flex:1, background:"transparent", border:`1px solid ${C.line}`, color:C.sub, padding:"9px", borderRadius:10, fontSize:12, fontWeight:600, cursor:"pointer" }}>
+                <button onClick={()=>setShowAllPlan(v=>!v)} style={{ flex:1, background:"transparent", border:`1px solid ${C.line}`, color:C.sub, padding:"9px", borderRadius:2, fontSize:12, fontWeight:600, cursor:"pointer" }}>
                   {showAllPlan ? "Tampilkan 7 hari ke depan" : `Lihat semua (${planDates.length} hari)`}
                 </button>
-                <button onClick={clearPlan} style={{ background:"transparent", border:`1px solid ${C.roseBorder}`, color:C.rose, padding:"9px 14px", borderRadius:10, fontSize:12, fontWeight:600, cursor:"pointer" }}>Hapus</button>
+                <button onClick={clearPlan} style={{ background:"transparent", border:`1px solid ${C.roseBorder}`, color:C.rose, padding:"9px 14px", borderRadius:2, fontSize:12, fontWeight:600, cursor:"pointer" }}>Hapus</button>
               </div>
             </div>
           );
@@ -2192,10 +2132,10 @@ function JadwalCekView() {
 
       {/* Toggle edit mode */}
       <div style={{ display:"flex", justifyContent:"flex-end", gap:7, marginBottom:10 }}>
-        <button onClick={()=>{setEditSections(p=>!p); setEditMode(false);}} style={{ background:editSections?C.accentDim:"transparent", border:`1px solid ${editSections?C.accentBorder:C.line}`, color:editSections?C.accent:C.sub, padding:"6px 13px", borderRadius:9, fontSize:12, fontWeight:600, cursor:"pointer" }}>
+        <button onClick={()=>{setEditSections(p=>!p); setEditMode(false);}} style={{ background:editSections?C.accentDim:"transparent", border:`1px solid ${editSections?C.accentBorder:C.line}`, color:editSections?C.accent:C.sub, padding:"6px 13px", borderRadius:2, fontSize:12, fontWeight:600, cursor:"pointer" }}>
           {editSections ? "✓ Selesai" : "Atur Sub-Bagian"}
         </button>
-        <button onClick={()=>{setEditMode(p=>!p); setEditSections(false);}} style={{ background:editMode?C.accentDim:"transparent", border:`1px solid ${editMode?C.accentBorder:C.line}`, color:editMode?C.accent:C.sub, padding:"6px 13px", borderRadius:9, fontSize:12, fontWeight:600, cursor:"pointer" }}>
+        <button onClick={()=>{setEditMode(p=>!p); setEditSections(false);}} style={{ background:editMode?C.accentDim:"transparent", border:`1px solid ${editMode?C.accentBorder:C.line}`, color:editMode?C.accent:C.sub, padding:"6px 13px", borderRadius:2, fontSize:12, fontWeight:600, cursor:"pointer" }}>
           {editMode ? "✓ Selesai" : "Atur Jadwal"}
         </button>
       </div>
@@ -2207,7 +2147,7 @@ function JadwalCekView() {
           const gScheduledToday = gSecs.filter(s=>isSchedToday(s));
           const gCheckedToday = gScheduledToday.filter(s=>todayLog[s]).length;
           return (
-            <button key={k} onClick={()=>setSelGondola(k)} style={{ flex:1, background:selGondola===k?g.dim:C.card, border:`1.5px solid ${selGondola===k?g.border:C.line}`, borderRadius:11, padding:"9px 6px", cursor:"pointer" }}>
+            <button key={k} onClick={()=>setSelGondola(k)} style={{ flex:1, background:selGondola===k?g.dim:C.card, border:`1.5px solid ${selGondola===k?g.border:C.line}`, borderRadius:2, padding:"9px 6px", cursor:"pointer" }}>
               <div style={{ fontSize:14, fontWeight:800, color:selGondola===k?g.color:C.sub }}>{k}</div>
               {gScheduledToday.length>0 && (
                 <div style={{ fontSize:9, color:gCheckedToday===gScheduledToday.length?C.green:C.faint, marginTop:2 }}>
@@ -2222,13 +2162,13 @@ function JadwalCekView() {
       {/* List sub-bagian untuk gondola terpilih */}
       {editSections ? (
         <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-          <div style={{ background:C.accentDim, border:`1px solid ${C.accentBorder}`, borderRadius:11, padding:"10px 12px", fontSize:11.5, color:C.sub, marginBottom:2 }}>
+          <div style={{ background:C.accentDim, border:`1px solid ${C.accentBorder}`, borderRadius:2, padding:"10px 12px", fontSize:11.5, color:C.sub, marginBottom:2 }}>
             Atur jumlah sub-bagian gondola <b style={{color:C.accent}}>{selGondola}</b> sesuai kondisi rak sebenarnya — bisa beda-beda tiap gondola.
           </div>
           {SECTIONS[selGondola].map(section => (
-            <div key={section} style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:12, padding:"11px 13px", display:"flex", alignItems:"center", justifyContent:"space-between" }}>
+            <div key={section} style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:2, padding:"11px 13px", display:"flex", alignItems:"center", justifyContent:"space-between" }}>
               <span style={{ fontWeight:700, fontSize:13.5, color:C.text }}>{section}</span>
-              <button onClick={()=>removeSection(section)} style={{ background:C.roseDim, border:`1px solid ${C.roseBorder}`, color:C.rose, padding:"5px 11px", borderRadius:8, fontSize:11.5, fontWeight:600, cursor:"pointer" }}>
+              <button onClick={()=>removeSection(section)} style={{ background:C.roseDim, border:`1px solid ${C.roseBorder}`, color:C.rose, padding:"5px 11px", borderRadius:2, fontSize:11.5, fontWeight:600, cursor:"pointer" }}>
                 Hapus
               </button>
             </div>
@@ -2239,10 +2179,10 @@ function JadwalCekView() {
               value={newSectionName}
               onChange={e=>setNewSectionName(e.target.value)}
               placeholder={`Nama baru, mis. ${selGondola}${SECTIONS[selGondola].length+1}`}
-              style={{ flex:1, background:C.bg, border:`1px solid ${C.line}`, borderRadius:10, padding:"10px 12px", color:C.text, fontSize:13 }}
+              style={{ flex:1, background:C.bg, border:`1px solid ${C.line}`, borderRadius:2, padding:"10px 12px", color:C.text, fontSize:13 }}
               onKeyDown={e=>{ if(e.key==="Enter") addSection(); }}
             />
-            <button onClick={addSection} style={{ background:C.accent, border:"none", color:"#08090D", padding:"10px 18px", borderRadius:10, fontWeight:700, fontSize:13, cursor:"pointer" }}>
+            <button onClick={addSection} style={{ background:C.accent, border:"none", color:C.onAccent, padding:"10px 18px", borderRadius:2, fontWeight:700, fontSize:13, cursor:"pointer" }}>
               + Tambah
             </button>
           </div>
@@ -2262,13 +2202,13 @@ function JadwalCekView() {
           if (editMode) {
             // Mode edit: tampilkan 7 toggle hari
             return (
-              <div key={section} style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:13, padding:"12px 13px" }}>
+              <div key={section} style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:3, padding:"12px 13px" }}>
                 <div style={{ fontWeight:700, fontSize:13, color:C.text, marginBottom:9 }}>{section}</div>
                 <div style={{ display:"flex", gap:5 }}>
                   {DAY_KEYS.map(day => {
                     const active = (schedule[section]||[]).includes(day);
                     return (
-                      <button key={day} onClick={()=>toggleScheduleDay(section, day)} style={{ flex:1, background:active?g.dim:C.cardHi, border:`1px solid ${active?g.border:C.line}`, color:active?g.color:C.faint, padding:"7px 0", borderRadius:8, fontSize:10.5, fontWeight:700, cursor:"pointer" }}>
+                      <button key={day} onClick={()=>toggleScheduleDay(section, day)} style={{ flex:1, background:active?g.dim:C.cardHi, border:`1px solid ${active?g.border:C.line}`, color:active?g.color:C.faint, padding:"7px 0", borderRadius:2, fontSize:10.5, fontWeight:700, cursor:"pointer" }}>
                         {DAY_LABELS[day]}
                       </button>
                     );
@@ -2280,16 +2220,16 @@ function JadwalCekView() {
 
           // Mode normal: checklist harian
           if (!isScheduledToday) return (
-            <div key={section} style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:13, padding:"12px 13px", opacity:.4, display:"flex", alignItems:"center", justifyContent:"space-between" }}>
+            <div key={section} style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:3, padding:"12px 13px", opacity:.4, display:"flex", alignItems:"center", justifyContent:"space-between" }}>
               <span style={{ fontWeight:700, fontSize:13, color:C.faint }}>{section}</span>
               <span style={{ fontSize:10.5, color:C.faint }}>Tidak dijadwalkan hari ini</span>
             </div>
           );
 
           return (
-            <div key={section} onClick={()=>toggleCheck(section)} style={{ background:isChecked?C.greenDim:C.card, border:`1.5px solid ${isChecked?C.greenBorder:C.line}`, borderRadius:13, padding:"13px 14px", display:"flex", alignItems:"center", gap:12, cursor:"pointer", transition:"all .15s" }}>
-              <div style={{ width:26, height:26, borderRadius:8, border:`2px solid ${isChecked?C.green:C.line}`, background:isChecked?C.green:"transparent", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
-                {isChecked && <span style={{ color:"#08090D", fontSize:15, fontWeight:900 }}>✓</span>}
+            <div key={section} onClick={()=>toggleCheck(section)} style={{ background:isChecked?C.greenDim:C.card, border:`1.5px solid ${isChecked?C.greenBorder:C.line}`, borderRadius:3, padding:"13px 14px", display:"flex", alignItems:"center", gap:12, cursor:"pointer", transition:"all .15s" }}>
+              <div style={{ width:26, height:26, borderRadius:2, border:`2px solid ${isChecked?C.green:C.line}`, background:isChecked?C.green:"transparent", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
+                {isChecked && <span style={{ color:C.onAccent, fontSize:15, fontWeight:900 }}>✓</span>}
               </div>
               <div style={{ flex:1 }}>
                 <div style={{ fontWeight:700, fontSize:14, color:isChecked?C.green:C.text }}>{section}</div>
@@ -2496,20 +2436,20 @@ function SapImportModal({ onClose, items=[], onChanged, onSyncAll, onSyncNames, 
   };
 
   return (
-    <div style={{ position:"fixed",inset:0,zIndex:400,background:"rgba(4,5,8,.85)",display:"flex",alignItems:"flex-end" }}>
-      <div style={{ width:"100%",maxHeight:"90vh",overflowY:"auto",background:C.bgSoft,borderRadius:"20px 20px 0 0",padding:"18px 16px 32px",borderTop:`1px solid ${C.lineHi}` }}>
-        <div style={{ width:36,height:4,background:C.line,borderRadius:2,margin:"0 auto 16px" }}/>
-        <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14 }}>
-          <span style={{ fontWeight:700,fontSize:16,color:C.text }}>Import Stok SAP</span>
-          <button onClick={onClose} style={{ background:C.cardHi,border:"none",color:C.sub,width:30,height:30,borderRadius:15,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center" }}>{Ic.close}</button>
+    <div style={{ position:"fixed",inset:0,zIndex:400,background:"rgba(20,21,15,.55)",display:"flex",alignItems:"flex-end" }}>
+      <div style={{ width:"100%",maxHeight:"90vh",overflowY:"auto",background:C.bgSoft,borderRadius:"3px 3px 0 0",padding:"14px 12px 32px",borderTop:`1px solid ${C.lineHi}` }}>
+        <div style={{ width:36,height:3,background:C.lineHi,borderRadius:1,margin:"0 auto 14px" }}/>
+        <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14,padding:"0 2px" }}>
+          <span style={{ fontFamily:FONT_DISPLAY,fontWeight:700,fontSize:21,letterSpacing:"-.035em",color:C.text }}>Import Stok SAP</span>
+          <button onClick={onClose} aria-label="Tutup" style={{ background:"transparent",border:`1px solid ${C.lineHi}`,color:C.sub,width:36,height:36,borderRadius:2,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center" }}>{Ic.close}</button>
         </div>
 
-        <div style={{ background:C.accentDim, border:`1px solid ${C.accentBorder}`, borderRadius:12, padding:"11px 13px", marginBottom:14, fontSize:12, color:C.sub, lineHeight:1.6 }}>
+        <div style={{ background:C.accentDim, border:`1px solid ${C.accentBorder}`, borderRadius:2, padding:"11px 13px", marginBottom:14, fontSize:12, color:C.sub, lineHeight:1.6 }}>
           Upload file stok on display dari SAP (.xls / .xlsx / .csv). Setelah itu, saat scan atau ketik barcode di form Tambah Barang, <b style={{color:C.accent}}>nama, qty, dan harga terisi otomatis</b>.
         </div>
 
         {sap ? (
-          <div style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:12, padding:"12px 14px", marginBottom:14 }}>
+          <div style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:2, padding:"12px 14px", marginBottom:14 }}>
             <div style={{ fontSize:10.5, color:C.faint, marginBottom:4 }}>DATA SAAT INI</div>
             <div style={{ fontSize:14, fontWeight:700, color:C.text }}>{sap.count.toLocaleString("id-ID")} barang{sap.priced!=null && <span style={{ fontSize:11.5, fontWeight:600, color:C.sub }}> · {sap.priced.toLocaleString("id-ID")} punya harga</span>}</div>
             <div style={{ fontSize:11.5, color:C.sub, marginTop:3 }}>
@@ -2526,18 +2466,18 @@ function SapImportModal({ onClose, items=[], onChanged, onSyncAll, onSyncNames, 
         )}
 
         {sap && (cmp.same.length+cmp.diff.length+cmp.missing.length)>0 && (
-          <div style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:12, padding:"12px 14px", marginBottom:14 }}>
+          <div style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:2, padding:"12px 14px", marginBottom:14 }}>
             <div style={{ fontSize:10.5, color:C.faint, marginBottom:8 }}>SINKRON DENGAN BARANG DI APP</div>
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:8, textAlign:"center" }}>
-              <div style={{ background:C.greenDim, borderRadius:10, padding:"8px 4px" }}>
+              <div style={{ background:C.greenDim, borderRadius:2, padding:"8px 4px" }}>
                 <div style={{ fontSize:18, fontWeight:800, color:C.green }}>{cmp.same.length}</div>
                 <div style={{ fontSize:10.5, color:C.sub }}>Cocok</div>
               </div>
-              <div style={{ background:C.amberDim, borderRadius:10, padding:"8px 4px" }}>
+              <div style={{ background:C.amberDim, borderRadius:2, padding:"8px 4px" }}>
                 <div style={{ fontSize:18, fontWeight:800, color:C.amber }}>{cmp.diff.length}</div>
                 <div style={{ fontSize:10.5, color:C.sub }}>Selisih</div>
               </div>
-              <div style={{ background:C.cardHi, borderRadius:10, padding:"8px 4px" }}>
+              <div style={{ background:C.cardHi, borderRadius:2, padding:"8px 4px" }}>
                 <div style={{ fontSize:18, fontWeight:800, color:C.sub }}>{cmp.missing.length}</div>
                 <div style={{ fontSize:10.5, color:C.sub }}>Tak ada di SAP</div>
               </div>
@@ -2546,7 +2486,7 @@ function SapImportModal({ onClose, items=[], onChanged, onSyncAll, onSyncNames, 
               <>
                 <div style={{ maxHeight:200, overflowY:"auto", marginTop:10, display:"flex", flexDirection:"column", gap:5 }}>
                   {cmp.diff.map(d=>(
-                    <div key={d.key} style={{ display:"flex", justifyContent:"space-between", gap:8, fontSize:11.5, color:C.text, background:C.cardHi, borderRadius:8, padding:"6px 9px" }}>
+                    <div key={d.key} style={{ display:"flex", justifyContent:"space-between", gap:8, fontSize:11.5, color:C.text, background:C.cardHi, borderRadius:2, padding:"6px 9px" }}>
                       <span style={{ overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", minWidth:0 }}>{d.name}{d.items.length>1 && <span style={{ color:C.faint }}> · {d.items.length} exp</span>}</span>
                       <span style={{ color:C.amber, fontWeight:700, whiteSpace:"nowrap" }}>app {d.app} → SAP {d.sap}</span>
                     </div>
@@ -2557,7 +2497,7 @@ function SapImportModal({ onClose, items=[], onChanged, onSyncAll, onSyncNames, 
                     Barcode dengan beberapa exp: qty SAP adalah total semua batch. Selisih turun dikurangi dari exp terlama dulu.
                   </div>
                 )}
-                <button onClick={syncAll} style={{ width:"100%", marginTop:10, background:C.amber, border:"none", color:"#08090D", padding:12, borderRadius:11, fontWeight:700, fontSize:13, cursor:"pointer" }}>
+                <button onClick={syncAll} style={{ width:"100%", marginTop:10, background:C.amber, border:"none", color:C.onAccent, padding:12, borderRadius:2, fontWeight:700, fontSize:13, cursor:"pointer" }}>
                   Samakan semua ({cmp.diff.length}) dengan SAP
                 </button>
               </>
@@ -2569,51 +2509,51 @@ function SapImportModal({ onClose, items=[], onChanged, onSyncAll, onSyncNames, 
         )}
 
         {sap && cmp.nameDiff.length>0 && (
-          <div style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:12, padding:"12px 14px", marginBottom:14 }}>
+          <div style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:2, padding:"12px 14px", marginBottom:14 }}>
             <div style={{ fontSize:10.5, color:C.faint, marginBottom:8 }}>NAMA BERBEDA DENGAN SAP ({cmp.nameDiff.length})</div>
             <div style={{ maxHeight:200, overflowY:"auto", display:"flex", flexDirection:"column", gap:5 }}>
               {cmp.nameDiff.map(d=>(
-                <div key={d.item.id} style={{ fontSize:11.5, background:C.cardHi, borderRadius:8, padding:"6px 9px", lineHeight:1.4 }}>
+                <div key={d.item.id} style={{ fontSize:11.5, background:C.cardHi, borderRadius:2, padding:"6px 9px", lineHeight:1.4 }}>
                   <div style={{ color:C.faint, textDecoration:"line-through" }}>{d.cur}</div>
                   <div style={{ color:C.text, fontWeight:600 }}>{d.sap}</div>
                 </div>
               ))}
             </div>
-            <button onClick={syncNames} style={{ width:"100%", marginTop:10, background:"transparent", border:`1px solid ${C.accentBorder}`, color:C.accent, padding:12, borderRadius:11, fontWeight:700, fontSize:13, cursor:"pointer" }}>
+            <button onClick={syncNames} style={{ width:"100%", marginTop:10, background:"transparent", border:`1px solid ${C.accentBorder}`, color:C.accent, padding:12, borderRadius:2, fontWeight:700, fontSize:13, cursor:"pointer" }}>
               Samakan nama ({cmp.nameDiff.length}) dengan SAP
             </button>
           </div>
         )}
 
         {sap && cmp.priceDiff.length>0 && (
-          <div style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:12, padding:"12px 14px", marginBottom:14 }}>
+          <div style={{ background:C.card, border:`1px solid ${C.line}`, borderRadius:2, padding:"12px 14px", marginBottom:14 }}>
             <div style={{ fontSize:10.5, color:C.faint, marginBottom:8 }}>HARGA BERBEDA DENGAN SAP ({cmp.priceDiff.length})</div>
             <div style={{ maxHeight:200, overflowY:"auto", display:"flex", flexDirection:"column", gap:5 }}>
               {cmp.priceDiff.map(d=>(
-                <div key={d.item.id} style={{ display:"flex", justifyContent:"space-between", gap:8, fontSize:11.5, background:C.cardHi, borderRadius:8, padding:"6px 9px" }}>
+                <div key={d.item.id} style={{ display:"flex", justifyContent:"space-between", gap:8, fontSize:11.5, background:C.cardHi, borderRadius:2, padding:"6px 9px" }}>
                   <span style={{ color:C.text, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", minWidth:0 }}>{d.item.name}</span>
                   <span style={{ color:C.amber, fontWeight:700, whiteSpace:"nowrap", fontVariantNumeric:"tabular-nums" }}>{d.cur>0 ? fmtRp(d.cur) : "kosong"} → {fmtRp(d.sap)}</span>
                 </div>
               ))}
             </div>
-            <button onClick={syncPrices} style={{ width:"100%", marginTop:10, background:"transparent", border:`1px solid ${C.accentBorder}`, color:C.accent, padding:12, borderRadius:11, fontWeight:700, fontSize:13, cursor:"pointer" }}>
+            <button onClick={syncPrices} style={{ width:"100%", marginTop:10, background:"transparent", border:`1px solid ${C.accentBorder}`, color:C.accent, padding:12, borderRadius:2, fontWeight:700, fontSize:13, cursor:"pointer" }}>
               Samakan harga ({cmp.priceDiff.length}) dengan SAP
             </button>
           </div>
         )}
 
         {msg && (
-          <div style={{ background:msg.ok?C.greenDim:C.roseDim, border:`1px solid ${msg.ok?C.greenBorder:C.roseBorder}`, borderRadius:10, padding:"9px 12px", marginBottom:14, fontSize:12, color:msg.ok?C.green:C.rose, fontWeight:600 }}>
+          <div style={{ background:msg.ok?C.greenDim:C.roseDim, border:`1px solid ${msg.ok?C.greenBorder:C.roseBorder}`, borderRadius:2, padding:"9px 12px", marginBottom:14, fontSize:12, color:msg.ok?C.green:C.rose, fontWeight:600 }}>
             {msg.txt}
           </div>
         )}
 
         <input ref={fileRef} type="file" accept=".xls,.xlsx,.csv" onChange={handleFile} style={{ display:"none" }}/>
-        <button onClick={()=>fileRef.current?.click()} disabled={busy} style={{ width:"100%", background:C.accent, border:"none", color:"#08090D", padding:13, borderRadius:12, fontWeight:700, fontSize:14, cursor:busy?"wait":"pointer", opacity:busy?.6:1, marginBottom:8 }}>
+        <button onClick={()=>fileRef.current?.click()} disabled={busy} style={{ width:"100%", background:C.accent, border:"none", color:C.onAccent, padding:13, borderRadius:2, fontWeight:700, fontSize:14, cursor:busy?"wait":"pointer", opacity:busy?.6:1, marginBottom:8 }}>
           {busy ? "Membaca file..." : (sap ? "Ganti dengan file baru" : "Pilih file SAP")}
         </button>
         {sap && (
-          <button onClick={clearSap} style={{ width:"100%", background:"transparent", border:`1px solid ${C.line}`, color:C.faint, padding:11, borderRadius:12, fontSize:12.5, cursor:"pointer" }}>
+          <button onClick={clearSap} style={{ width:"100%", background:"transparent", border:`1px solid ${C.line}`, color:C.faint, padding:11, borderRadius:2, fontSize:12.5, cursor:"pointer" }}>
             Hapus data SAP
           </button>
         )}
@@ -2648,13 +2588,13 @@ function ArsipView({ items, onRestore, onDel }) {
                 {it.gondola && <LocBadge gondola={it.gondola} section={it.section}/>}
               </div>
               <div style={{ fontWeight:700, fontSize:14, color:C.text, lineHeight:1.3 }}>{it.name}</div>
-              <div style={{ fontSize:10.5, color:C.faint, fontFamily:"ui-monospace,monospace", marginTop:2 }}>{it.barcode}</div>
+              <div style={{ fontSize:10.5, color:C.faint, fontFamily:FONT_MONO, marginTop:2 }}>{it.barcode}</div>
               <div style={{ fontSize:11.5, color:C.sub, marginTop:6 }}>
                 Exp {it.expDate} ({it.days>=0 ? `${it.days} hari lagi` : `lewat ${-it.days} hari`}) · qty {it.qty} · diarsipkan {fmt(it.archivedAt)}
               </div>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:7, marginTop:10 }}>
-                <button onClick={()=>onRestore(it.id)} style={{ background:"transparent", border:`1px solid ${C.accentBorder}`, color:C.accent, padding:"9px", borderRadius:10, fontSize:12, fontWeight:700, cursor:"pointer" }}>Kembalikan</button>
-                <button onClick={()=>onDel(it.id)} style={{ background:"transparent", border:`1px solid ${C.roseBorder}`, color:C.rose, padding:"9px", borderRadius:10, fontSize:12, fontWeight:600, cursor:"pointer" }}>Hapus</button>
+                <button onClick={()=>onRestore(it.id)} style={{ background:"transparent", border:`1px solid ${C.accentBorder}`, color:C.accent, padding:"9px", borderRadius:2, fontSize:12, fontWeight:700, cursor:"pointer" }}>Kembalikan</button>
+                <button onClick={()=>onDel(it.id)} style={{ background:"transparent", border:`1px solid ${C.roseBorder}`, color:C.rose, padding:"9px", borderRadius:2, fontSize:12, fontWeight:600, cursor:"pointer" }}>Hapus</button>
               </div>
             </div>
           ))}
@@ -2667,24 +2607,24 @@ function ArsipView({ items, onRestore, onDel }) {
 // ─── Filter (tipe + fase) dalam satu lembar ──────────────────────────────────
 function FilterSheet({ filterType, setFilterType, phaseF, setPhaseF, pc, onClose }) {
   const chip = (active, label, onClick) => (
-    <button key={label} onClick={onClick} style={{ background:active?C.accent:C.card, border:`1px solid ${active?C.accent:C.line}`, color:active?"#08090D":C.sub, padding:"9px 14px", borderRadius:20, fontSize:12.5, fontWeight:700, cursor:"pointer", minHeight:38 }}>{label}</button>
+    <button key={label} onClick={onClick} style={{ background:active?C.text:C.card, border:`1px solid ${active?C.text:C.line}`, color:active?C.bg:C.sub, padding:"9px 13px", borderRadius:2, fontFamily:FONT_UI, fontSize:12, fontWeight:700, cursor:"pointer", minHeight:38 }}>{label}</button>
   );
-  const lab = t => <div style={{ fontSize:10.5, color:C.faint, fontWeight:700, margin:"4px 0 8px" }}>{t}</div>;
+  const lab = t => <div style={{ fontFamily:FONT_MONO, fontSize:9, color:C.sub, fontWeight:600, letterSpacing:".08em", margin:"4px 0 8px" }}>{t}</div>;
   return (
-    <div onClick={onClose} style={{ position:"fixed", inset:0, zIndex:350, background:"rgba(4,5,8,.7)", display:"flex", alignItems:"flex-end" }}>
-      <div onClick={e=>e.stopPropagation()} style={{ width:"100%", background:C.bgSoft, borderRadius:"20px 20px 0 0", padding:"16px 16px 28px", borderTop:`1px solid ${C.lineHi}` }}>
-        <div style={{ width:36, height:4, background:C.line, borderRadius:2, margin:"0 auto 14px" }}/>
-        {lab("TIPE")}
-        <div style={{ display:"flex", gap:7, flexWrap:"wrap", marginBottom:14 }}>
+    <div onClick={onClose} style={{ position:"fixed", inset:0, zIndex:350, background:"rgba(20,21,15,.55)", display:"flex", alignItems:"flex-end" }}>
+      <div onClick={e=>e.stopPropagation()} style={{ width:"100%", background:C.bgSoft, borderRadius:"3px 3px 0 0", padding:"14px 12px 28px", borderTop:`1px solid ${C.lineHi}` }}>
+        <div style={{ width:36, height:3, background:C.lineHi, borderRadius:1, margin:"0 auto 14px" }}/>
+        {lab("TIPE BARANG")}
+        <div style={{ display:"flex", gap:7, flexWrap:"wrap", marginBottom:16 }}>
           {[{k:"all",l:"Semua"},{k:"lokal",l:"Lokal"},{k:"impor",l:"Impor"}].map(f=>chip(filterType===f.k, f.l, ()=>setFilterType(f.k)))}
         </div>
         {lab("FASE")}
         <div style={{ display:"flex", gap:7, flexWrap:"wrap", marginBottom:18 }}>
-          {[{k:"all",l:"Semua"},{k:"pending_md",l:`Antrian ${pc.pending_md}`},{k:"done_md",l:`Sudah MD ${pc.done_md}`},{k:"pull",l:`Tarik ${pc.pull}`},{k:"expired",l:`Expired ${pc.expired}`},{k:"sold_out",l:`Habis ${pc.sold_out}`}].map(f=>chip(phaseF===f.k, f.l, ()=>setPhaseF(f.k)))}
+          {[{k:"all",l:"Semua"},{k:"end",l:`Tarik / retur ${pc.pull + pc.expired}`},{k:"pending_md",l:`Update harga ${pc.pending_md}`},{k:"done_md",l:`Sudah MD ${pc.done_md}`},{k:"sold_out",l:`Habis ${pc.sold_out}`}].map(f=>chip(phaseF===f.k, f.l, ()=>setPhaseF(f.k)))}
         </div>
         <div style={{ display:"grid", gridTemplateColumns:"1fr 2fr", gap:8 }}>
-          <button onClick={()=>{ setFilterType("all"); setPhaseF("all"); }} style={{ background:"transparent", border:`1px solid ${C.line}`, color:C.sub, padding:12, borderRadius:11, fontWeight:700, fontSize:13, cursor:"pointer" }}>Reset</button>
-          <button onClick={onClose} style={{ background:C.accent, border:"none", color:"#08090D", padding:12, borderRadius:11, fontWeight:700, fontSize:13, cursor:"pointer" }}>Selesai</button>
+          <button onClick={()=>{ setFilterType("all"); setPhaseF("all"); }} style={{ background:"transparent", border:`1px solid ${C.lineHi}`, color:C.sub, padding:12, borderRadius:2, fontWeight:700, fontSize:12.5, cursor:"pointer", fontFamily:FONT_UI }}>Reset</button>
+          <button onClick={onClose} style={{ background:C.accent, border:`1px solid ${C.accent}`, color:C.onAccent, padding:12, borderRadius:2, fontWeight:700, fontSize:12.5, cursor:"pointer", fontFamily:FONT_UI }}>Selesai</button>
         </div>
       </div>
     </div>
@@ -2695,7 +2635,7 @@ function FilterSheet({ filterType, setFilterType, phaseF, setPhaseF, pc, onClose
 const BLANK = { barcode:"",name:"",expDate:"",canReturn:false,isImport:false,price:"",qty:"1",gondola:null,section:null };
 
 export default function App() {
-  const [isDark,     setIsDark]     = useState(()=>{ try{return localStorage.getItem("exptheme")!=="light"}catch{return true} });
+  const [isDark,     setIsDark]     = useState(()=>{ try{return localStorage.getItem("exptheme")==="dark"}catch{return false} });
   const [showMore,   setShowMore]   = useState(false);
   const [showTgSetup,setShowTgSetup]= useState(false);
   const [showSap,    setShowSap]    = useState(false);
@@ -2717,6 +2657,11 @@ export default function App() {
 
   // Apply theme
   setTheme(isDark);
+  useEffect(()=>{
+    document.documentElement.dataset.theme = isDark ? "dark" : "light";
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", isDark ? "#151611" : "#E9E6D9");
+  }, [isDark]);
   const toggleTheme = () => {
     const next = !isDark;
     setIsDark(next);
@@ -2869,6 +2814,10 @@ export default function App() {
       const g = type.replace("gondola_", "");
       setFilterG(g); setFilterS(null);
       setPhaseF("all");
+    } else if (type === "end") {
+      // Satu antrean untuk expired + siap tarik
+      setPhaseF("end");
+      setSortBy("urgency");
     } else if (type === "all" && urgLevel) {
       // Kritis — filter urgency level >= 3
       setPhaseF("all");
@@ -2887,7 +2836,8 @@ export default function App() {
     if (filterType==="impor") arr=arr.filter(i=>i.isImport);
     if (filterG!==null) arr=arr.filter(i=>i.gondola===filterG);
     if (filterS!==null) arr=arr.filter(i=>i.section===filterS);
-    if (phaseF!=="all")  arr=arr.filter(i=>i.phase===phaseF);
+    if (phaseF==="end")  arr=arr.filter(i=>i.phase==="pull" || i.phase==="expired");
+    else if (phaseF!=="all") arr=arr.filter(i=>i.phase===phaseF);
     // Auto arsip: expired lebih dari 7 hari yang lalu tidak tampil di board (kecuali tab arsip)
     if (tab!=="arsip") arr=arr.filter(i=>!(i.days < -7));
     // Auto arsip: barang sudah ditarik dari rak → langsung hilang dari board (pindah ke riwayat/laporan)
@@ -2945,20 +2895,21 @@ export default function App() {
   const activeGLabel = filterG ? (filterS ? `${filterG} · ${filterS}` : `Gondola ${filterG}`) : null;
 
   return (
-    <div onClick={()=>setShowMore(false)} style={{ minHeight:"100vh",background:C.bg,fontFamily:"-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif",color:C.text,paddingBottom:84,transition:"background .3s,color .3s" }}>
+    <div onClick={()=>setShowMore(false)} style={{ minHeight:"100vh",background:C.bg,fontFamily:FONT_UI,color:C.text,paddingBottom:84,transition:"background .2s,color .2s" }}>
       {showSplash && <SplashScreen onDone={()=>setShowSplash(false)}/>}
       <style>{`
         @keyframes fi{from{opacity:0;transform:translateX(-50%) translateY(-8px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
         @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
         *{box-sizing:border-box} input,button,select{outline:none;font-family:inherit}
-        ::-webkit-scrollbar{width:3px;height:3px} ::-webkit-scrollbar-thumb{background:${C.line};border-radius:2px}
+        ::-webkit-scrollbar{width:4px;height:4px} ::-webkit-scrollbar-thumb{background:${C.lineHi};border-radius:1px}
         button{-webkit-tap-highlight-color:transparent}
-        input[type=date]::-webkit-calendar-picker-indicator{filter:${isDark?"invert(.6)":"invert(0)"}}
-        ::placeholder{color:${C.faint}}
+        button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid ${C.accent};outline-offset:2px}
+        input[type=date]::-webkit-calendar-picker-indicator{filter:${isDark?"invert(.75)":"invert(0)"}}
+        ::placeholder{color:${C.sub};opacity:.72}
       `}</style>
 
       {toast && (
-        <div style={{ position:"fixed",top:16,left:"50%",transform:"translateX(-50%)",zIndex:999,background:toast.type==="err"?"#3F1419":"#0F2920",color:toast.type==="err"?C.rose:C.green,border:`1px solid ${toast.type==="err"?C.roseBorder:C.greenBorder}`,padding:"9px 18px",borderRadius:20,fontSize:12.5,fontWeight:600,animation:"fi .2s",whiteSpace:"nowrap" }}>
+        <div style={{ position:"fixed",top:14,left:"50%",transform:"translateX(-50%)",zIndex:999,background:C.card,color:toast.type==="err"?C.rose:C.text,border:`1px solid ${toast.type==="err"?C.roseBorder:C.lineHi}`,padding:"9px 14px",borderRadius:2,fontFamily:FONT_UI,fontSize:12,fontWeight:600,animation:"fi .2s",whiteSpace:"nowrap",boxShadow:"0 8px 24px rgba(20,21,15,.14)" }}>
           {toast.m}
         </div>
       )}
@@ -2969,44 +2920,58 @@ export default function App() {
       {showSap && <SapImportModal items={raw} onChanged={()=>setSap(loadSap())} onSyncAll={onSyncSap} onSyncNames={onSyncNames} onSyncPrices={onSyncPrices} onClose={()=>setShowSap(false)}/>}
 
       {/* ── Header ── */}
-      <div ref={headRef} style={{ background:isDark?"rgba(8,11,18,.95)":"rgba(248,250,252,.95)",backdropFilter:"blur(16px)",borderBottom:`1px solid ${C.line}`,padding:"10px 16px",position:"sticky",top:0,zIndex:100 }}>
-        <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,marginBottom:8 }}>
-          <div style={{ display:"flex",alignItems:"center",gap:10 }}>
-            <div style={{ width:36,height:36,background:C.accentDim,border:`1px solid ${C.accentBorder}`,borderRadius:11,display:"flex",alignItems:"center",justifyContent:"center",color:C.accent,flexShrink:0 }}>{Ic.bag}</div>
-            <div>
-              <div style={{ fontWeight:700,fontSize:15.5,letterSpacing:"-.3px" }}>ExpTracker</div>
+      <div ref={headRef} style={{ background:C.bg, borderBottom:`1px solid ${C.lineHi}`, padding:"10px 16px 0", position:"sticky", top:0, zIndex:100 }}>
+        <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:10, marginBottom:8 }}>
+          <div style={{ display:"flex", alignItems:"center", gap:9, minWidth:0 }}>
+            <div style={{
+              width:38, height:38, background:C.accent, borderRadius:2, flexShrink:0,
+              display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:3,
+            }}>
+              <span style={{ fontFamily:FONT_MONO, fontSize:8.5, fontWeight:700, letterSpacing:".08em", color:C.onAccent, lineHeight:1 }}>EXP</span>
+              <span style={{ display:"flex", alignItems:"flex-end", gap:1.5, height:7 }}>
+                {[2,4,2,5,3,2,4,2].map((h,i)=><span key={i} style={{ width:1.5, height:h, background:C.onAccent, opacity:.9 }}/>)}
+              </span>
+            </div>
+            <div style={{ minWidth:0 }}>
+              <div style={{ fontFamily:FONT_DISPLAY, fontWeight:700, fontSize:17, letterSpacing:"-.035em", lineHeight:1 }}>ExpTracker</div>
+              <div style={{ fontFamily:FONT_MONO, fontSize:8.5, fontWeight:500, color:C.sub, letterSpacing:".11em", marginTop:4 }}>CEK KEDALUWARSA</div>
             </div>
           </div>
-          <div style={{ display:"flex", gap:7 }}>
-            <button onClick={toggleTheme} style={{ background:C.cardHi,border:`1px solid ${C.line}`,color:C.sub,width:38,height:38,borderRadius:11,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontSize:17,flexShrink:0 }}>
+          <div style={{ display:"flex", gap:6, flexShrink:0 }}>
+            <button onClick={toggleTheme} aria-label="Ganti tema" style={{ background:"transparent", border:`1px solid ${C.lineHi}`, color:C.sub, width:40, height:40, borderRadius:2, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
               {isDark?Ic.sun:Ic.moon}
             </button>
-            <button onClick={openAdd} style={{ background:C.accent,border:"none",color:isDark?"#08090D":"#fff",padding:"9px 15px",borderRadius:11,fontWeight:700,fontSize:13,display:"flex",alignItems:"center",gap:5,cursor:"pointer" }}>
+            <button onClick={openAdd} style={{ background:C.accent, border:`1px solid ${C.accent}`, color:C.onAccent, padding:"0 12px", height:40, borderRadius:2, fontWeight:700, fontSize:12.5, display:"flex", alignItems:"center", gap:5, cursor:"pointer", fontFamily:FONT_UI }}>
               {Ic.plus} Tambah
             </button>
           </div>
         </div>
-        <div style={{ display:"flex",gap:3,background:C.cardHi,borderRadius:11,padding:3 }}>
+        <div style={{ display:"flex", gap:0, margin:"0 -16px", padding:"0 16px", borderTop:`1px solid ${C.line}` }}>
           {[{k:"today",l:"Hari Ini"},{k:"all",l:"Semua"},{k:"laporan",l:"Laporan"},{k:"catatan",l:"Catat"}].map(t=>(
-            <button key={t.k} onClick={()=>{ setTab(t.k); setFilterG(null); setFilterS(null); setShowMore(false); }} style={{ flex:1,background:tab===t.k?C.accent:"transparent",border:"none",color:tab===t.k?"#08090D":C.sub,padding:"7px 0",borderRadius:8,fontSize:12,fontWeight:700,cursor:"pointer" }}>{t.l}</button>
+            <button key={t.k} onClick={()=>{ setTab(t.k); setFilterG(null); setFilterS(null); setShowMore(false); }} style={{
+              flex:1, background:"transparent", border:"none",
+              borderBottom:`2px solid ${tab===t.k?C.accent:"transparent"}`,
+              color:tab===t.k?C.text:C.sub, padding:"9px 0 8px", fontSize:11.5,
+              fontWeight:700, cursor:"pointer", fontFamily:FONT_UI, letterSpacing:".01em",
+            }}>{t.l}</button>
           ))}
           <div style={{ position:"relative" }} onClick={e=>e.stopPropagation()}>
-            <button onClick={()=>setShowMore(p=>!p)} style={{ background:showMore?C.accentDim:"transparent",border:"none",color:showMore?C.accent:C.sub,padding:"7px 10px",borderRadius:8,fontSize:16,fontWeight:700,cursor:"pointer",lineHeight:1 }}>⋮</button>
+            <button onClick={()=>setShowMore(p=>!p)} aria-label="Menu lainnya" style={{ background:"transparent", border:"none", borderBottom:`2px solid ${showMore?C.accent:"transparent"}`, color:showMore?C.accent:C.sub, padding:"8px 8px 6px", fontSize:17, fontWeight:700, cursor:"pointer", lineHeight:1 }}>⋮</button>
             {showMore && (
-              <div style={{ position:"absolute",top:"calc(100% + 6px)",right:0,background:C.card,border:`1px solid ${C.line}`,borderRadius:12,padding:5,zIndex:300,minWidth:150,boxShadow:"0 8px 24px rgba(0,0,0,.25)" }}>
+              <div style={{ position:"absolute",top:"calc(100% + 6px)",right:0,background:C.card,border:`1px solid ${C.lineHi}`,borderRadius:3,padding:4,zIndex:300,minWidth:168,boxShadow:"0 10px 28px rgba(20,21,15,.18)" }}>
                 {[{k:"gondola",l:"Gondola"},{k:"analytics",l:"Analitik"},{k:"jadwal",l:"Jadwal Cek"},{k:"arsip",l:`Arsip${allItems.filter(i=>i.archived).length?` (${allItems.filter(i=>i.archived).length})`:""}`}].map(t=>(
-                  <button key={t.k} onClick={()=>{ setTab(t.k); setShowMore(false); }} style={{ display:"block",width:"100%",background:tab===t.k?C.accentDim:"transparent",border:"none",color:tab===t.k?C.accent:C.text,padding:"10px 13px",borderRadius:8,fontSize:13,fontWeight:600,textAlign:"left",cursor:"pointer" }}>{t.l}</button>
+                  <button key={t.k} onClick={()=>{ setTab(t.k); setShowMore(false); }} style={{ display:"block",width:"100%",background:tab===t.k?C.accentDim:"transparent",border:"none",color:tab===t.k?C.accent:C.text,padding:"10px 11px",borderRadius:2,fontSize:12.5,fontWeight:600,textAlign:"left",cursor:"pointer" }}>{t.l}</button>
                 ))}
                 <div style={{ height:1, background:C.line, margin:"4px 2px" }}/>
-                <button onClick={()=>{ setShowTgSetup(true); setShowMore(false); }} style={{ display:"block",width:"100%",background:"transparent",border:"none",color:C.text,padding:"10px 13px",borderRadius:8,fontSize:13,fontWeight:600,textAlign:"left",cursor:"pointer" }}>Notifikasi Telegram</button>
-                <button onClick={()=>{ setShowSap(true); setShowMore(false); }} style={{ display:"block",width:"100%",background:"transparent",border:"none",color:C.text,padding:"10px 13px",borderRadius:8,fontSize:13,fontWeight:600,textAlign:"left",cursor:"pointer" }}>Import Stok SAP</button>
+                <button onClick={()=>{ setShowTgSetup(true); setShowMore(false); }} style={{ display:"block",width:"100%",background:"transparent",border:"none",color:C.text,padding:"10px 11px",borderRadius:2,fontSize:12.5,fontWeight:600,textAlign:"left",cursor:"pointer" }}>Notifikasi Telegram</button>
+                <button onClick={()=>{ setShowSap(true); setShowMore(false); }} style={{ display:"block",width:"100%",background:"transparent",border:"none",color:C.text,padding:"10px 11px",borderRadius:2,fontSize:12.5,fontWeight:600,textAlign:"left",cursor:"pointer" }}>Import Stok SAP</button>
               </div>
             )}
           </div>
         </div>
       </div>
 
-      <div style={{ padding:"14px 14px 0" }}>
+      <div style={{ padding:"12px 12px 0" }}>
 
         {tab==="gondola" && <GondolaMapView items={items} onFilter={handleGondolaFilter}/>}
         {tab==="analytics" && <Analytics items={items}/>}
@@ -3017,48 +2982,48 @@ export default function App() {
 
         {(tab==="today"||tab==="all") && (
           <>
-            {tab==="today" && <><QuickWidget items={items} onNavigate={handleWidgetNav}/><DailyHero items={items}/></> }
+            {tab==="today" && <TodayBoard items={items} onNavigate={handleWidgetNav}/>}
 
             {activeGLabel && (
-              <div style={{ display:"flex",alignItems:"center",gap:8,background:C.accentDim,border:`1px solid ${C.accentBorder}`,borderRadius:11,padding:"8px 12px",marginBottom:11 }}>
+              <div style={{ display:"flex",alignItems:"center",gap:8,background:C.accentDim,border:`1px solid ${C.accentBorder}`,borderRadius:2,padding:"8px 10px",marginBottom:9 }}>
                 <span style={{ color:C.accent }}>{Ic.pin}</span>
-                <span style={{ fontSize:12,color:C.accent,fontWeight:700 }}>{activeGLabel}</span>
-                <button onClick={()=>{setFilterG(null);setFilterS(null);}} style={{ marginLeft:"auto",background:"none",border:"none",color:C.faint,cursor:"pointer",fontSize:15,lineHeight:1 }}>{Ic.close}</button>
+                <span style={{ fontFamily:FONT_UI,fontSize:11.5,color:C.accent,fontWeight:700 }}>{activeGLabel}</span>
+                <button onClick={()=>{setFilterG(null);setFilterS(null);}} aria-label="Hapus filter gondola" style={{ marginLeft:"auto",background:"none",border:"none",color:C.sub,cursor:"pointer",fontSize:15,lineHeight:1 }}>{Ic.close}</button>
               </div>
             )}
 
-            <div style={{ position:"relative",marginBottom:10 }}>
-              <div style={{ position:"absolute",left:13,top:"50%",transform:"translateY(-50%)",color:C.faint,pointerEvents:"none" }}>{Ic.search}</div>
-              <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Cari nama, barcode, atau sub-bagian" style={{ width:"100%",background:C.card,border:`1px solid ${C.line}`,borderRadius:11,padding:"10px 13px 10px 36px",color:C.text,fontSize:13 }}/>
+            <div style={{ position:"relative",marginBottom:9 }}>
+              <div style={{ position:"absolute",left:11,top:"50%",transform:"translateY(-50%)",color:C.sub,pointerEvents:"none" }}>{Ic.search}</div>
+              <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Cari nama, barcode, atau sub-bagian" style={{ width:"100%",background:C.card,border:`1px solid ${C.lineHi}`,borderRadius:2,padding:"11px 12px 11px 34px",color:C.text,fontFamily:FONT_UI,fontSize:12.5 }}/>
             </div>
 
-            <div style={{ display:"flex",gap:6,marginBottom:8,overflowX:"auto",paddingBottom:2 }}>
-              <button onClick={()=>{setFilterG(null);setFilterS(null);}} style={{ background:!filterG?C.accent:C.card,border:`1px solid ${!filterG?C.accent:C.line}`,color:!filterG?"#08090D":C.sub,padding:"6px 12px",borderRadius:20,fontSize:11.5,fontWeight:700,whiteSpace:"nowrap",flexShrink:0,cursor:"pointer" }}>
+            <div style={{ display:"flex",gap:5,marginBottom:7,overflowX:"auto",paddingBottom:2 }}>
+              <button onClick={()=>{setFilterG(null);setFilterS(null);}} style={{ background:!filterG?C.text:C.card,border:`1px solid ${!filterG?C.text:C.line}`,color:!filterG?C.bg:C.sub,padding:"6px 10px",borderRadius:2,fontFamily:FONT_UI,fontSize:11,fontWeight:700,whiteSpace:"nowrap",flexShrink:0,cursor:"pointer" }}>
                 Semua gondola
               </button>
               {Object.entries(GONDOLAS).map(([k,g])=>{
                 const cnt = items.filter(i=>i.gondola===k).length;
                 const urgCnt = items.filter(i=>i.gondola===k&&i.urg.level>=2).length;
                 return (
-                  <button key={k} onClick={()=>{setFilterG(k);setFilterS(null);}} style={{ background:filterG===k?g.dim:C.card,border:`1px solid ${filterG===k?g.border:C.line}`,color:filterG===k?g.color:C.sub,padding:"6px 12px",borderRadius:20,fontSize:11.5,fontWeight:700,whiteSpace:"nowrap",flexShrink:0,cursor:"pointer",display:"flex",alignItems:"center",gap:6 }}>
+                  <button key={k} onClick={()=>{setFilterG(k);setFilterS(null);}} style={{ background:filterG===k?g.dim:C.card,border:`1px solid ${filterG===k?g.border:C.line}`,color:filterG===k?g.color:C.sub,padding:"6px 10px",borderRadius:2,fontFamily:FONT_UI,fontSize:11,fontWeight:700,whiteSpace:"nowrap",flexShrink:0,cursor:"pointer",display:"flex",alignItems:"center",gap:5 }}>
                     {k}
-                    {cnt>0&&<span style={{ opacity:.7 }}>{cnt}</span>}
-                    {urgCnt>0&&<span style={{ width:5,height:5,borderRadius:3,background:C.rose }}/>}
+                    {cnt>0&&<span style={{ fontFamily:FONT_MONO,fontSize:9.5,opacity:.8 }}>{cnt}</span>}
+                    {urgCnt>0&&<span style={{ width:5,height:5,borderRadius:1,background:C.rose }}/>}
                   </button>
                 );
               })}
             </div>
 
             {filterG && (
-              <div style={{ display:"flex",gap:6,marginBottom:8,overflowX:"auto",paddingBottom:2 }}>
-                <button onClick={()=>setFilterS(null)} style={{ background:!filterS?C.cardHi:"transparent",border:"none",color:!filterS?C.text:C.faint,padding:"4px 11px",borderRadius:16,fontSize:11,fontWeight:600,whiteSpace:"nowrap",flexShrink:0,cursor:"pointer" }}>
+              <div style={{ display:"flex",gap:5,marginBottom:7,overflowX:"auto",paddingBottom:2 }}>
+                <button onClick={()=>setFilterS(null)} style={{ background:"transparent",border:`1px solid ${!filterS?C.lineHi:"transparent"}`,color:!filterS?C.text:C.sub,padding:"4px 9px",borderRadius:2,fontFamily:FONT_UI,fontSize:10.5,fontWeight:600,whiteSpace:"nowrap",flexShrink:0,cursor:"pointer" }}>
                   Semua {filterG}
                 </button>
                 {SECTIONS[filterG].map(s=>{
                   const cnt=items.filter(i=>i.gondola===filterG&&i.section===s).length;
                   const g=GONDOLAS[filterG];
                   return (
-                    <button key={s} onClick={()=>setFilterS(s)} style={{ background:filterS===s?g.dim:"transparent",border:`1px solid ${filterS===s?g.border:"transparent"}`,color:filterS===s?g.color:C.faint,padding:"4px 11px",borderRadius:16,fontSize:11,fontWeight:600,whiteSpace:"nowrap",flexShrink:0,cursor:"pointer" }}>
+                    <button key={s} onClick={()=>setFilterS(s)} style={{ background:filterS===s?g.dim:"transparent",border:`1px solid ${filterS===s?g.border:"transparent"}`,color:filterS===s?g.color:C.sub,padding:"4px 9px",borderRadius:2,fontFamily:FONT_UI,fontSize:10.5,fontWeight:600,whiteSpace:"nowrap",flexShrink:0,cursor:"pointer" }}>
                       {s}{cnt>0&&` ${cnt}`}
                     </button>
                   );
@@ -3066,13 +3031,13 @@ export default function App() {
               </div>
             )}
 
-            <div style={{ display:"flex",alignItems:"center",gap:8,marginBottom:10 }}>
-              <span style={{ fontSize:11,color:C.faint,fontVariantNumeric:"tabular-nums" }}>{visible.length} barang</span>
-              <div style={{ marginLeft:"auto",display:"flex",gap:7,alignItems:"center" }}>
-                <button onClick={()=>setShowFilter(true)} style={{ background:(filterType!=="all"||phaseF!=="all")?C.accentDim:C.card,border:`1px solid ${(filterType!=="all"||phaseF!=="all")?C.accentBorder:C.line}`,borderRadius:8,padding:"5px 11px",color:(filterType!=="all"||phaseF!=="all")?C.accent:C.sub,fontSize:11,fontWeight:700,cursor:"pointer" }}>
+            <div style={{ display:"flex",alignItems:"center",gap:8,marginBottom:9 }}>
+              <span style={{ fontFamily:FONT_MONO,fontSize:9.5,color:C.sub,fontVariantNumeric:"tabular-nums" }}>{visible.length} BARANG</span>
+              <div style={{ marginLeft:"auto",display:"flex",gap:6,alignItems:"center" }}>
+                <button onClick={()=>setShowFilter(true)} style={{ background:(filterType!=="all"||phaseF!=="all")?C.accentDim:C.card,border:`1px solid ${(filterType!=="all"||phaseF!=="all")?C.accentBorder:C.line}`,borderRadius:2,padding:"5px 9px",color:(filterType!=="all"||phaseF!=="all")?C.accent:C.sub,fontFamily:FONT_UI,fontSize:10.5,fontWeight:700,cursor:"pointer" }}>
                   Filter{(filterType!=="all"||phaseF!=="all") ? ` · ${(filterType!=="all"?1:0)+(phaseF!=="all"?1:0)}` : ""}
                 </button>
-                <select value={sortBy} onChange={e=>setSortBy(e.target.value)} style={{ background:C.card,border:`1px solid ${C.line}`,borderRadius:8,padding:"5px 9px",color:C.sub,fontSize:11,cursor:"pointer" }}>
+                <select value={sortBy} onChange={e=>setSortBy(e.target.value)} style={{ background:C.card,border:`1px solid ${C.line}`,borderRadius:2,padding:"5px 7px",color:C.sub,fontFamily:FONT_UI,fontSize:10.5,cursor:"pointer" }}>
                   <option value="urgency">Prioritas</option>
                   <option value="exp">Exp terdekat</option>
                   <option value="gondola">Per gondola (A→D)</option>
@@ -3083,28 +3048,31 @@ export default function App() {
             </div>
 
             {(filterType!=="all"||phaseF!=="all") && (
-              <div style={{ display:"flex",gap:6,flexWrap:"wrap",marginBottom:10 }}>
+              <div style={{ display:"flex",gap:5,flexWrap:"wrap",marginBottom:9 }}>
                 {filterType!=="all" && (
-                  <button onClick={()=>setFilterType("all")} style={{ background:C.cardHi,border:`1px solid ${C.line}`,color:C.text,padding:"4px 10px",borderRadius:16,fontSize:11,fontWeight:600,cursor:"pointer" }}>
+                  <button onClick={()=>setFilterType("all")} style={{ background:C.cardHi,border:`1px solid ${C.line}`,color:C.text,padding:"4px 8px",borderRadius:2,fontFamily:FONT_UI,fontSize:10.5,fontWeight:600,cursor:"pointer" }}>
                     Tipe: {filterType==="lokal"?"Lokal":"Impor"} ✕
                   </button>
                 )}
                 {phaseF!=="all" && (
-                  <button onClick={()=>setPhaseF("all")} style={{ background:C.cardHi,border:`1px solid ${C.line}`,color:C.text,padding:"4px 10px",borderRadius:16,fontSize:11,fontWeight:600,cursor:"pointer" }}>
-                    Fase: {({pending_md:"Antrian",done_md:"Sudah MD",sold_out:"Habis",pull:"Tarik",expired:"Expired"})[phaseF]||phaseF} ✕
+                  <button onClick={()=>setPhaseF("all")} style={{ background:C.cardHi,border:`1px solid ${C.line}`,color:C.text,padding:"4px 8px",borderRadius:2,fontFamily:FONT_UI,fontSize:10.5,fontWeight:600,cursor:"pointer" }}>
+                    Fase: {({pending_md:"Update harga",done_md:"Sudah MD",sold_out:"Habis",pull:"Tarik",expired:"Expired",end:"Tarik / retur"})[phaseF]||phaseF} ✕
                   </button>
                 )}
               </div>
             )}
 
             {visible.length===0 ? (
-              <div style={{ textAlign:"center",padding:"60px 20px",background:C.card,borderRadius:16,border:`1px dashed ${C.line}` }}>
-                <div style={{ color:C.faint,fontSize:13 }}>
-                  {tab==="today"?"Semua gondola aman hari ini":raw.length===0?"Belum ada barang — ketuk Tambah untuk mulai":"Tidak ada hasil"}
+              <div style={{ textAlign:"center",padding:"44px 20px",background:"transparent",borderRadius:2,border:`1px dashed ${C.lineHi}` }}>
+                <div style={{ fontFamily:FONT_DISPLAY,fontSize:16,fontWeight:600,color:C.text,letterSpacing:"-.02em" }}>
+                  {tab==="today"?"Tidak ada yang mendesak.":raw.length===0?"Belum ada barang.":"Tidak ada hasil."}
+                </div>
+                <div style={{ fontFamily:FONT_UI,fontSize:11.5,color:C.sub,marginTop:5 }}>
+                  {tab==="today"?"Rak aman hari ini. Cek lagi besok.":raw.length===0?"Ketuk Tambah untuk mencatat barang pertama.":"Coba kata kunci atau filter lain."}
                 </div>
               </div>
             ) : (
-              <div style={{ display:"flex",flexDirection:"column",gap:9 }}>
+              <div style={{ display:"flex",flexDirection:"column",gap:8 }}>
                 {groups
                   ? groups.map(gr=>{
                       let title, sub=null, col;
@@ -3115,11 +3083,11 @@ export default function App() {
                         col   = gd ? gd.color : C.sub;
                       } else { title = gr.title; col = C[gr.tone]; }
                       return (
-                        <div key={gr.key} style={{ display:"flex", flexDirection:"column", gap:9, marginBottom:6 }}>
-                          <div style={{ position:"sticky", top:headH, zIndex:20, background:C.bg, padding:"8px 2px 6px", display:"flex", alignItems:"baseline", gap:8, borderBottom:`2px solid ${col}` }}>
-                            <span style={{ fontWeight:800, fontSize:15, color:col }}>{title}</span>
-                            {sub && <span style={{ fontSize:11, color:C.faint }}>{sub}</span>}
-                            <span style={{ marginLeft:"auto", fontSize:11, color:C.faint, fontVariantNumeric:"tabular-nums" }}>{gr.items.length} barang</span>
+                        <div key={gr.key} style={{ display:"flex", flexDirection:"column", gap:8, marginBottom:4 }}>
+                          <div style={{ position:"sticky", top:headH, zIndex:20, background:C.bg, padding:"8px 2px 6px", display:"flex", alignItems:"baseline", gap:8, borderBottom:`1px solid ${col}` }}>
+                            <span style={{ fontFamily:FONT_DISPLAY, fontWeight:700, fontSize:15, color:col, letterSpacing:"-.025em" }}>{title}</span>
+                            {sub && <span style={{ fontFamily:FONT_MONO, fontSize:8.5, color:C.sub, letterSpacing:".06em", textTransform:"uppercase" }}>{sub}</span>}
+                            <span style={{ marginLeft:"auto", fontFamily:FONT_MONO, fontSize:9, color:C.sub, fontVariantNumeric:"tabular-nums" }}>{gr.items.length} BARANG</span>
                           </div>
                           {gr.items.map(item=><ActionCard key={item.id} item={item} {...cardProps}/>)}
                         </div>

@@ -1,4 +1,4 @@
-const CACHE = "exptracker-v1";
+const CACHE = "exptracker-v2";
 const ASSETS = ["/", "/index.html", "/icon-192.png", "/icon-512.png"];
 
 // Install — cache assets

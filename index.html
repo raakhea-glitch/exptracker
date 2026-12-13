@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 
     <!-- PWA Meta -->
-    <meta name="theme-color" content="#6366F1" />
+    <meta name="theme-color" content="#E9E6D9" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -19,9 +19,35 @@
     <!-- Manifest -->
     <link rel="manifest" href="/manifest.json" />
 
-    <title>ExpTracker</title>
+    <style>
+      @font-face{font-family:"Bricolage Grotesque";font-style:normal;font-weight:200 800;font-display:swap;src:url("/fonts/bricolage-grotesque-latin-ext.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+      @font-face{font-family:"Bricolage Grotesque";font-style:normal;font-weight:200 800;font-display:swap;src:url("/fonts/bricolage-grotesque-latin.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+      @font-face{font-family:"Gantari";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/gantari-latin-ext.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+      @font-face{font-family:"Gantari";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/gantari-latin.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+      @font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 800;font-display:swap;src:url("/fonts/jetbrains-mono-latin-ext.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+      @font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 800;font-display:swap;src:url("/fonts/jetbrains-mono-latin.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+      :root{
+        color-scheme:light dark;
+        --g-a:#4F5D52; --g-a-dim:rgba(79,93,82,.09); --g-a-border:rgba(79,93,82,.26);
+        --g-b:#4C5C6B; --g-b-dim:rgba(76,92,107,.09); --g-b-border:rgba(76,92,107,.26);
+        --g-c:#6B5A3F; --g-c-dim:rgba(107,90,63,.09); --g-c-border:rgba(107,90,63,.26);
+        --g-d:#5E4E55; --g-d-dim:rgba(94,78,85,.09); --g-d-border:rgba(94,78,85,.26);
+      }
+      html[data-theme="dark"]{
+        color-scheme:dark;
+        --g-a:#A9BDAE; --g-a-dim:rgba(169,189,174,.12); --g-a-border:rgba(169,189,174,.30);
+        --g-b:#A5BCCB; --g-b-dim:rgba(165,188,203,.12); --g-b-border:rgba(165,188,203,.30);
+        --g-c:#D0B68A; --g-c-dim:rgba(208,182,138,.12); --g-c-border:rgba(208,182,138,.30);
+        --g-d:#C8ADB8; --g-d-dim:rgba(200,173,184,.12); --g-d-border:rgba(200,173,184,.30);
+      }
+      html,body{background:#E9E6D9}
+      ::selection{background:#C23A1D;color:#F7F4E9}
+      *{scrollbar-color:#BEB7A5 transparent}
+    </style>
+
+    <title>ExpTracker — Cek Kedaluwarsa</title>
   </head>
-  <body style="margin:0;background:#0B1120">
+  <body style="margin:0;background:#E9E6D9">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
 

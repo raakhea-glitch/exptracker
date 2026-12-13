@@ -4,8 +4,8 @@
   "description": "Monitoring tanggal kedaluwarsa barang supermarket",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0B1120",
-  "theme_color": "#6366F1",
+  "background_color": "#E9E6D9",
+  "theme_color": "#E9E6D9",
   "orientation": "portrait-primary",
   "icons": [
     {
