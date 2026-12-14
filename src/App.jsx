@@ -1,4 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import { getDays, getMd, getUrgency, enrich } from "./lib/expiry.js";
+import { fmtRp, fmtD, todayStr, ymd, todayKey } from "./lib/utils.js";
+import { SAP_KEY, normBarcode, loadSap, saveSap, sapLookup, allocSap, sapGroups, sapCompare, applyQty, parseSapFile } from "./lib/sap.js";
 
 // ─── Gondola config ────────────────────────────────────────────────────────
 const GONDOLAS = {
@@ -40,59 +43,6 @@ function saveSections(s) {
 // SECTIONS jadi variable mutable — di-refresh oleh SectionsProvider di App root
 let SECTIONS = loadSections();
 
-// ─── Business logic ────────────────────────────────────────────────────────
-function getDays(expDate) {
-  const t = new Date(); t.setHours(0,0,0,0);
-  const e = new Date(expDate); e.setHours(0,0,0,0);
-  return Math.ceil((e - t) / 86400000);
-}
-function getMd(days, isImport) {
-  if (days < 0) return { pct:0, tier:null };
-  if (isImport) return days <= 30 ? { pct:70, tier:"md70", noRetur:true } : { pct:0, tier:null };
-  if (days <= 30) return { pct:70, tier:"md70", noRetur:true };
-  if (days <= 60) return { pct:50, tier:"md50", noRetur:false };
-  if (days <= 90) return { pct:30, tier:"md30", noRetur:false };
-  return { pct:0, tier:null };
-}
-function getUrgency(days) {
-  if (days < 0)   return { level:5, tag:"Expired",  color:"#64748B" };
-  if (days <= 3)   return { level:4, tag:"Kritis",   color:"#FB7185" };
-  if (days <= 7)   return { level:3, tag:"Tarik",    color:"#FB923C" };
-  if (days <= 30)  return { level:2, tag:"Markdown", color:"#FBBF24" };
-  if (days <= 90)  return { level:1, tag:"Pantau",   color:"#60A5FA" };
-  return                { level:0, tag:"Aman",     color:"#34D399" };
-}
-function enrich(item) {
-  const days = getDays(item.expDate);
-  const urg  = getUrgency(days);
-  const qty  = parseInt(item.qty) || 0;
-  const orig = parseFloat(item.price) || 0;
-
-  // Barang "Bisa Retur" (toggle ON) sepenuhnya skip alur markdown.
-  // Tidak ada diskon 30/50/70% sama sekali — dianggap barang normal
-  // sampai masuk H-30, baru dianggap harus diretur ke supplier.
-  const isReturnItem = false; // retur kini diputuskan di akhir (tombol Tarik / Retur), bukan saat input
-  const rawMd = getMd(days, item.isImport);
-  const md = isReturnItem ? { pct:0, tier:null } : rawMd;
-
-  const effRetur = isReturnItem;
-  const isH30 = days >= 0 && days <= 30; // window H-30, sama seperti tier md70
-
-  // Auto-upgrade: tier naik dari saat diceklis → perlu update harga lagi (hanya utk barang non-retur)
-  const needsUpgrade = !!(item.markedDown && md.pct > 0
-    && item.lastMdPct != null && md.pct > item.lastMdPct);
-
-  let phase = "normal";
-  if (days < 0)                                       phase = effRetur ? "return" : "expired";
-  else if (days <= 7)                                 phase = "pull";
-  else if (isReturnItem && isH30)                      phase = "return";   // barang retur & H-30 → langsung Retur
-  else if (isReturnItem)                              phase = "normal";    // barang retur & belum H-30 → normal, skip markdown total
-  else if (item.markedDown && qty===0 && !needsUpgrade) phase = "sold_out";
-  else if (item.markedDown && !needsUpgrade)          phase = "done_md";
-  else if (md.pct > 0)                                phase = "pending_md";
-  return { ...item, days, md, urg, phase, qty, orig, effRetur, skipMd: isReturnItem, needsUpgrade,
-    disc: orig>0 ? orig*(1-md.pct/100) : 0 };
-}
 
 // ─── Storage ────────────────────────────────────────────────────────────────
 const SK = "expt_v8";
@@ -142,11 +92,6 @@ function saveCheckSchedule(sched) {
   try { localStorage.setItem(CHECK_SCHEDULE_KEY, JSON.stringify(sched)); } catch {}
 }
 
-// Tanggal lokal (bukan UTC) supaya jam 00.00–07.00 WIB tidak terbaca sebagai kemarin
-const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-function todayKey() {
-  return ymd(new Date()); // YYYY-MM-DD
-}
 function todayDayCode() {
   return DAY_KEYS[new Date().getDay()];
 }
@@ -186,10 +131,6 @@ function buildCheckPlan(dates, cycles, sectionsByG) {
   return plan;
 }
 
-// ─── Utils ────────────────────────────────────────────────────────────────────
-const fmtRp = n => "Rp "+Number(n).toLocaleString("id-ID");
-const fmtD  = d => new Date(d).toLocaleDateString("id-ID",{day:"numeric",month:"short"});
-const todayStr = () => new Date().toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long"});
 
 // ─── Design tokens — label rak / stockroom ledger ───────────────────────────
 const FONT_DISPLAY = `"Bricolage Grotesque","Gantari",system-ui,sans-serif`;
@@ -2273,135 +2214,8 @@ function JadwalCekView() {
 }
 
 
-// ─── SAP Stok On Display — lookup by barcode (konsep VLOOKUP) ─────────────────
-const SAP_KEY = "expt_sap_stock"; // { updatedAt, fileName, count, rows:{ barcode:[nama, qty, article] } }
-// Samakan format barcode: buang spasi/non-angka dan nol di depan (EAN-13 vs UPC-12)
-const normBarcode = v => String(v ?? "").replace(/\D/g,"").replace(/^0+/,"");
 
-function loadSap() {
-  try { const raw = localStorage.getItem(SAP_KEY); return raw ? JSON.parse(raw) : null; } catch { return null; }
-}
-function saveSap(data) {
-  try { localStorage.setItem(SAP_KEY, JSON.stringify(data)); return true; } catch { return false; }
-}
-function sapLookup(sap, barcode) {
-  if (!sap || !barcode) return null;
-  const key = normBarcode(barcode);
-  if (!key) return null;
-  const hit = sap.rows[key];
-  return hit ? { name:hit[0], qty:hit[1], article:hit[2], price:hit[3]||0 } : null;
-}
 
-// Bagi qty SAP (total semua batch satu barcode) ke tiap batch:
-// kalau turun → dikurangi dari exp TERLAMA dulu (batch lama terjual duluan); kalau naik → ditambah ke exp terbaru.
-function allocSap(itemsAsc, S) {
-  const qs = itemsAsc.map(i=>({ id:i.id, q:parseInt(i.qty)||0, orig:parseInt(i.qty)||0, archived:!!i.archived }));
-  let delta = S - qs.reduce((a,x)=>a+x.q, 0);
-  if (delta < 0) {
-    for (const x of qs) { if (delta===0) break; const t = Math.min(x.q, -delta); x.q -= t; delta += t; }
-  } else if (delta > 0) {
-    const tgt = [...qs].reverse().find(x=>!x.archived) || qs[qs.length-1];
-    tgt.q += delta;
-  }
-  return qs.filter(x=>x.q!==x.orig).map(x=>({ id:x.id, qty:x.q }));
-}
-// Kelompokkan barang per barcode lalu bandingkan total qty app dengan SAP (barang ditarik/diretur dilewati)
-function sapGroups(sap, rawItems) {
-  const out = { groups:[], missing:[], nameDiff:[], priceDiff:[] };
-  if (!sap) return out;
-  const byKey = new Map();
-  for (const i of rawItems) {
-    if (i.pulled || i.returned) continue;
-    const hit = sapLookup(sap, i.barcode);
-    if (!hit) { out.missing.push(i); continue; }
-    const key = normBarcode(i.barcode);
-    if (!byKey.has(key)) byKey.set(key, { key, hit, items:[] });
-    byKey.get(key).items.push(i);
-    const sp = parseInt(hit.price) || 0;
-    if (sp > 0 && Math.round(parseFloat(i.price)||0) !== sp) out.priceDiff.push({ item:i, cur:parseFloat(i.price)||0, sap:sp });
-    const sn = String(hit.name || "").trim();
-    if (sn && sn.toLowerCase() !== String(i.name || "").trim().toLowerCase()) out.nameDiff.push({ item:i, cur:i.name, sap:sn });
-  }
-  for (const g of byKey.values()) {
-    g.items.sort((a,b)=>String(a.expDate).localeCompare(String(b.expDate)));
-    g.app   = g.items.reduce((a,i)=>a+(parseInt(i.qty)||0), 0);
-    g.sap   = Math.max(0, parseInt(g.hit.qty)||0);
-    g.name  = g.items[0].name;
-    g.alloc = allocSap(g.items, g.sap);
-    out.groups.push(g);
-  }
-  return out;
-}
-function sapCompare(sap, rawItems) {
-  const r = sapGroups(sap, rawItems);
-  return {
-    same: r.groups.filter(g=>g.app===g.sap),
-    diff: r.groups.filter(g=>g.app!==g.sap),
-    missing: r.missing,
-    nameDiff: r.nameDiff,
-    priceDiff: r.priceDiff,
-  };
-}
-// Ubah qty satu barang; isi soldOutAt kalau markdown baru habis (dipakai onQty & sinkron SAP)
-function applyQty(i, v) {
-  const cur = parseInt(i.qty) || 0;
-  const justSoldOut = v===0 && i.markedDown && cur>0;
-  const now = new Date().toISOString();
-  const out = { ...i, qty:v, soldOutAt: justSoldOut ? now : (v>0 ? null : i.soldOutAt), updatedAt:now };
-  if (justSoldOut) { out.archived = true; out.archivedAt = now; out.archiveReason = "habis"; }
-  else if (v>0 && i.archived && i.archiveReason==="habis") { out.archived = false; out.archivedAt = null; out.archiveReason = null; } // restock → balik ke board
-  return out;
-}
-
-// Baca file .xls / .xlsx / .csv — header dicari otomatis (tidak harus di baris 1)
-async function parseSapFile(file) {
-  const XLSX = await import("xlsx");
-  const buf  = await file.arrayBuffer();
-  const wb   = XLSX.read(buf, { type:"array" });
-  const ws   = wb.Sheets[wb.SheetNames[0]];
-  const grid = XLSX.utils.sheet_to_json(ws, { header:1, raw:true, defval:"" });
-
-  const hIdx = grid.findIndex(r => r.some(cell => String(cell).trim().toLowerCase()==="barcode"));
-  if (hIdx < 0) throw new Error('Kolom "barcode" tidak ditemukan di file ini');
-
-  const head  = grid[hIdx].map(cell => String(cell).trim().toLowerCase());
-  const cBar  = head.indexOf("barcode");
-  const cArt  = head.findIndex(h => h==="article");
-  const cName = head.findIndex(h => h.includes("description") || h.includes("nama"));
-  const cQty  = head.findIndex(h => h==="qty" || h.includes("stok") || h.includes("stock"));
-  // Kolom harga jual (abaikan kolom harga modal/beli kalau ada)
-  const isModal = h => /modal|beli|cost|hpp/.test(h);
-  let cPrice = head.findIndex(h => /harga|price/.test(h) && /jual/.test(h) && !isModal(h));
-  if (cPrice < 0) cPrice = head.findIndex(h => /harga|price/.test(h) && !isModal(h));
-  if (cName < 0) throw new Error('Kolom nama ("Article Description") tidak ditemukan');
-  if (cQty  < 0) throw new Error('Kolom "qty" tidak ditemukan');
-
-  const parsePrice = v => {
-    if (typeof v === "number") return Math.round(v) || 0;
-    const t = String(v ?? "").trim();
-    if (!t || t.startsWith("#")) return 0;                       // "#N/A" dll → tanpa harga
-    const n = /^\d+(\.\d{1,2})?$/.test(t) ? parseFloat(t) : parseFloat(t.replace(/[^\d,]/g,"").replace(",","."));
-    return Math.round(n) || 0;
-  };
-
-  const rows = {};
-  let count = 0, skipped = 0, priced = 0;
-  for (let r = hIdx+1; r < grid.length; r++) {
-    const row = grid[r];
-    const rawBc = String(row[cBar] ?? "").trim();
-    if (!rawBc) continue;
-    if (!/^\d{5,}$/.test(rawBc)) { skipped++; continue; }        // barcode rusak (mis. "8.5") dilewati
-    const bc = normBarcode(rawBc);
-    if (!bc) continue;
-    const name = String(row[cName] ?? "").trim();
-    const qty  = parseInt(String(row[cQty] ?? "").replace(/[^\d-]/g,"")) || 0;
-    const art  = cArt >= 0 ? String(row[cArt] ?? "").trim() : "";
-    const price = cPrice >= 0 ? parsePrice(row[cPrice]) : 0;
-    if (rows[bc]) { rows[bc][1] += qty; if (!rows[bc][3] && price) { rows[bc][3] = price; priced++; } }   // barcode kembar → qty dijumlahkan
-    else          { rows[bc] = [name, qty, art, price]; count++; if (price) priced++; }
-  }
-  return { rows, count, skipped, priced };
-}
 
 function SapImportModal({ onClose, items=[], onChanged, onSyncAll, onSyncNames, onSyncPrices }) {
   const [sap, setSap]   = useState(loadSap);
